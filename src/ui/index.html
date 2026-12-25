@@ -9,6 +9,7 @@
     <title>Monolith</title>
     <link rel="stylesheet" href="style.css" />
     <style id="custom-css"></style>
+    <script src="busy.js"></script>
   </head>
   <body>
     <div id="backdrop" aria-hidden="true"></div>
@@ -64,6 +65,12 @@
     <dialog id="settings"></dialog>
     <dialog id="ask"></dialog>
     <section id="setup" hidden aria-label="Monolith setup"></section>
+    <div id="busy" popover="manual" role="status">
+      <div>
+        <p></p>
+        <div class="progress"><i></i></div>
+      </div>
+    </div>
     <div id="toasts" role="status" aria-live="polite"></div>
     <div id="dropzone" hidden><p data-text>Drop an .exe, a shortcut or a game folder here</p></div>
     <script src="i18n.js"></script>

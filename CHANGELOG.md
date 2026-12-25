@@ -4,6 +4,18 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-26
+
+### Added
+
+- Loading screen with a progress bar while the language or the design changes.
+
+### Fixed
+
+- Games protected by the ACE anti-cheat, such as Arena Breakout: Infinite, now start through their official launcher.
+- Playtime no longer counts the time spent in an official launcher, and the game is detected even if that launcher stays open.
+- The setup guide redraws faster with large libraries.
+
 ## [1.0.0] - 2026-12-25
 
 First release.

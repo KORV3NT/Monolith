@@ -71,6 +71,7 @@ async function steamReconnects(exe, steamOpen) {
 async function chooseMode(game, steamOpen) {
   if (game.launchMode === 'direct' || game.launchMode === 'launcher') return game.launchMode;
   if (!(game.uri || game.bnet) || game.custom) return 'direct';
+  if (game.official) return 'launcher'; // Steam ajoute les options que ce launcher attend
   if (game.source === 'steam') return game.exe && (await steamReconnects(game.exe, steamOpen)) ? 'direct' : 'launcher';
   // Ubisoft Connect est ouvert par le jeu lui-même.
   return game.source === 'ubisoft' ? 'direct' : 'launcher';
@@ -163,7 +164,9 @@ class Launcher {
       this.sessions.delete(game.id);
       this.onEvent({ type: 'ended', id: game.id, seconds, failed, canFallback });
     };
-    s.stop = () => finish(s.start ? Math.round((s.lastSeen - s.start) / 1000) : 0, false);
+    // Le launcher officiel d'un jeu peut rester ouvert sans que l'on joue : son temps ne compte pas.
+    const counts = () => s.start && (s.real || !game.official);
+    s.stop = () => finish(counts() ? Math.round((s.lastSeen - s.start) / 1000) : 0, false);
 
     let busy = false;
     const tick = async () => {
@@ -171,7 +174,8 @@ class Launcher {
       const states = s.pids.map(alive);
       if (states.includes(true)) {
         s.lastSeen = now;
-        return;
+        // Un relais peut rester ouvert à côté du jeu : on continue à guetter le vrai.
+        if (s.real || !hasReal || now - s.listedAt < LIST_EVERY) return;
       }
       // Processus protégé : seule la liste complète fait foi, à un rythme plus lent.
       if (states.includes(null) && now - s.listedAt < LIST_EVERY) return;
@@ -184,6 +188,7 @@ class Launcher {
       if (real.length && !s.real) {
         s.real = true;
         s.realStart = now;
+        if (game.official) s.start = now;
       }
       s.pids = (s.real ? real : mine).map((p) => p.pid);
       if (s.pids.length) {
@@ -201,7 +206,7 @@ class Launcher {
       const grace = s.real && s.lastSeen - s.realStart > QUICK_EXIT ? 1500 : 8000;
       if (now - s.lastSeen >= grace) {
         const ms = s.lastSeen - s.start;
-        finish(Math.round(ms / 1000), ms < QUICK_EXIT);
+        finish(counts() ? Math.round(ms / 1000) : 0, ms < QUICK_EXIT);
       }
     };
     s.timer = setInterval(() => {

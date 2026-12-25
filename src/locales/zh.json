@@ -413,5 +413,8 @@
   "Steam refuses this key. Check that you copied it completely.": "Steam 拒绝了此密钥，请检查是否复制完整。",
   "Steam returned no games. The key must come from the same account as the one used in Steam.": "Steam 未返回任何游戏。密钥必须来自你在 Steam 中使用的同一账号。",
   "Battle.net was not found. Reinstall it, or choose “Always directly” in the game details.": "未找到 Battle.net。请重新安装，或在游戏详情中选择“始终直接启动”。",
-  "Untitled": "未命名"
+  "Untitled": "未命名",
+  "Changing the language…": "正在切换语言…",
+  "Applying the design…": "正在应用设计…",
+  "This game’s anti-cheat requires its official launcher. Click Play there to start.": "该游戏的反作弊系统要求使用官方启动器。请在其中点击“开始游戏”。"
 }

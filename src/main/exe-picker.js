@@ -5,7 +5,7 @@ const path = require('node:path');
 
 // Programmes annexes : jamais le jeu lui-même.
 const HELPER =
-  /unins|setup|install|redist|dxweb|crash|report|handler|helper|dotnet|directx|cefsharp|cefprocess|subprocess|browser|updater?|patcher|config|settings|server|editor|benchmark|touchup|cleanup|activation|easyanticheat|eac_|beservice|battleye|^7z|^7za|ffmpeg|diag|createdump|quicksfv|language|overlay|voice|proxy|^gdf|uplaylaunch|regist|dumper|bugsplat|notification|compiler|shadercache|dowser|prereq|vulkan(rt|info)|oalinst|physx|^python|^node$|^java|steamcmd|modkit|workshop|encoder|^launchpad|verif|epiconline|galaxy|^adb$|aapt/i;
+  /unins|setup|install|redist|dxweb|crash|report|handler|helper|dotnet|directx|cefsharp|cefprocess|subprocess|browser|updater?|patcher|config|settings|server|editor|benchmark|touchup|cleanup|activation|easyanticheat|eac_|beservice|battleye|^7z|^7za|ffmpeg|diag|createdump|quicksfv|language|overlay|voice|proxy|^gdf|uplaylaunch|regist|dumper|bugsplat|notification|compiler|shadercache|dowser|prereq|vulkan(rt|info)|oalinst|physx|^python|^node$|^java|steamcmd|modkit|workshop|encoder|^launchpad|verif|epiconline|galaxy|^adb$|aapt|^ace-|^sguard/i;
 const SKIP_DIR =
   /^(_?commonredist|_?redist.*|redistributables?|__installer|directx|dotnet.*|support|mono|monobleedingedge|easyanticheat|battleye|crashreporter|crashreportclient|content|localization|locales?|movies|videos|sounds?|audio|textures|streamingassets|paks|shadercache|\.git|node_modules|\$pluginsdir)$/i;
 
@@ -39,6 +39,14 @@ function acronyms(title) {
   return [...new Set([plain, digits])].filter((x) => x.length >= 2);
 }
 
+// ACE, l’anti-triche de Tencent, refuse un jeu qui n’a pas été ouvert par son propre launcher.
+function officialLauncher(all, titles) {
+  if (!all.ace && !all.some((e) => /^(ace-|sguard)/i.test(e.base))) return null;
+  const own = all.filter((e) => /launcher$/i.test(e.base) && !HELPER.test(e.base)).sort((a, b) => a.depth - b.depth);
+  const wanted = titles.map(norm).filter(Boolean);
+  return own.find((e) => wanted.some((n) => norm(e.base).startsWith(n))) || own[0] || null;
+}
+
 async function listExes(root, maxDepth = 6, maxDirs = 2500) {
   const out = [];
   let queue = [[root, 0]];
@@ -55,6 +63,7 @@ async function listExes(root, maxDepth = 6, maxDirs = 2500) {
           return;
         }
         const dirs = new Set(entries.filter((e) => e.isDirectory()).map((e) => e.name.toLowerCase()));
+        if (dirs.has('anticheatexpert')) out.ace = true;
         for (const e of entries) {
           const full = path.join(dir, e.name);
           if (e.isDirectory()) {
@@ -115,8 +124,11 @@ async function pickExe(root, titles, hint) {
     const found = all.find((e) => e.path.toLowerCase() === h);
     if (found) exe = found.path;
   }
+  const official = officialLauncher(all, titles);
+  if (official) exe = official.path;
   return {
     exe,
+    official: !!official,
     candidates: ranked.slice(0, 25).map((e) => e.path),
     procNames: [
       ...new Set([...ranked.map((e) => e.base.toLowerCase()), ...(exe ? [path.basename(exe, path.extname(exe)).toLowerCase()] : [])]),

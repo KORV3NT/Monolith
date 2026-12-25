@@ -664,6 +664,8 @@ function emptyState(others = 0) {
 }
 
 function renderMain() {
+  // Dans l'assistant, la bibliothèque n'est qu'un aperçu : inutile de tout dessiner à chaque choix.
+  const preview = setupOpen() || !S.settings.setupDone;
   const s = S.settings,
     order = sorting(),
     groups = groupGames(currentGames(), order.group),
@@ -831,7 +833,11 @@ function renderMain() {
                 ),
               ),
             !isCollapsed(x.name) &&
-              h('div.grid', { class: `${s.view === 'list' ? 'list' : ''} ${showing() === 'all' ? 'mixed' : ''}` }, x.games.map(card)),
+              h(
+                'div.grid',
+                { class: `${s.view === 'list' ? 'list' : ''} ${showing() === 'all' ? 'mixed' : ''}` },
+                x.games.slice(0, preview ? 40 : undefined).map(card),
+              ),
           ])
         : [!folders.length && emptyState(others)]),
       ui.q && list.length && others
@@ -1735,10 +1741,12 @@ function sketch(k) {
   return s;
 }
 function setDesign(k) {
-  for (const [key, v] of Object.entries({ ...DESIGNS[k].set, colors: {}, design: k })) setSetting(key, v, false);
-  ui.sheet = false;
-  renderNow();
-  drawSettings();
+  return busy(t('Applying the design…'), () => {
+    for (const [key, v] of Object.entries({ ...DESIGNS[k].set, colors: {}, design: k })) setSetting(key, v, false);
+    ui.sheet = false;
+    renderNow();
+    drawSettings();
+  });
 }
 
 // Clé Steam : utilisé par les réglages et par l'assistant de premier lancement.
@@ -2371,8 +2379,6 @@ api.state().then((s) => {
   applySettings();
   renderNow();
   // Retour d'un changement de langue : on rouvre ce qui l'était.
-  const resume = JSON.parse(sessionStorage.getItem('resume') || '{}');
-  sessionStorage.removeItem('resume');
   if (resume.nav && resume.nav !== ui.nav) go(resume.nav);
   if (!S.settings.setupDone || Number.isInteger(resume.step)) openSetup(resume.step || 0);
   else if (resume.tab) {
@@ -2380,4 +2386,5 @@ api.state().then((s) => {
     drawSettings();
     $('#settings').showModal();
   }
+  if (resume.colors) busy(t('Changing the language…'), () => {});
 });

@@ -498,5 +498,8 @@
   "Steam refuses this key. Check that you copied it completely.": "Steam отклоняет этот ключ. Проверьте, что он скопирован полностью.",
   "Steam returned no games. The key must come from the same account as the one used in Steam.": "Steam не вернул ни одной игры. Ключ должен принадлежать тому же аккаунту, что и в Steam.",
   "Battle.net was not found. Reinstall it, or choose “Always directly” in the game details.": "Battle.net не найден. Переустановите его или выберите «Всегда напрямую» в сведениях об игре.",
-  "Untitled": "Без названия"
+  "Untitled": "Без названия",
+  "Changing the language…": "Смена языка…",
+  "Applying the design…": "Применение дизайна…",
+  "This game’s anti-cheat requires its official launcher. Click Play there to start.": "Античит этой игры требует официальный лаунчер. Нажмите в нём «Играть», чтобы начать."
 }

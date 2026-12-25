@@ -63,3 +63,24 @@ test('identifie un jeu pour chercher ses images', () => {
   assert.deepEqual(releaseOf({ id: 'disk-1' }, 3527290), ['steam', 3527290]);
   assert.equal(releaseOf({ id: 'disk-1' }), null);
 });
+test('passe par le launcher officiel quand l’anti-triche ACE l’impose', async () => {
+  const { pickExe } = require('../src/main/exe-picker');
+  const root = path.join(tmp(), 'Super Jeu Infini');
+  const add = (...p) => {
+    const f = path.join(root, ...p);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, 'MZ');
+    return f;
+  };
+  const game = add('SuperJeu', 'Binaries', 'Win64', 'UAGame.exe');
+  const official = add('Launcher', 'super_jeu_infini_launcher.exe');
+  add('Launcher', 'crash_launcher.exe');
+  assert.equal((await pickExe(root, ['Super Jeu: Infini'])).official, false); // sans ACE, on évite le launcher
+  add('SuperJeu', 'Binaries', 'Win64', 'AntiCheatExpert', 'ACE-Setup64.exe');
+  const r = await pickExe(root, ['Super Jeu: Infini'], game);
+  assert.equal(r.exe, official);
+  assert.ok(r.procNames.includes('uagame') && !r.procNames.includes('ace-setup64'));
+  fs.writeFileSync(path.join(path.dirname(official), 'steam_appid.txt'), '1');
+  assert.equal(await chooseMode({ source: 'steam', uri: 'steam://rungameid/1', ...r }, true), 'launcher');
+  assert.equal(await chooseMode({ source: 'disk', uri: null, ...r }, true), 'direct');
+});

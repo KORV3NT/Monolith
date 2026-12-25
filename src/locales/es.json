@@ -464,5 +464,8 @@
   "Steam refuses this key. Check that you copied it completely.": "Steam rechaza esta clave. Comprueba que la has copiado entera.",
   "Steam returned no games. The key must come from the same account as the one used in Steam.": "Steam no ha devuelto ningún juego. La clave debe ser de la misma cuenta que usas en Steam.",
   "Battle.net was not found. Reinstall it, or choose “Always directly” in the game details.": "No se encuentra Battle.net. Reinstálalo o elige «Siempre directamente» en la ficha del juego.",
-  "Untitled": "Sin nombre"
+  "Untitled": "Sin nombre",
+  "Changing the language…": "Cambiando el idioma…",
+  "Applying the design…": "Aplicando el diseño…",
+  "This game’s anti-cheat requires its official launcher. Click Play there to start.": "El antitrampas de este juego exige su lanzador oficial. Pulsa Jugar en él para empezar."
 }

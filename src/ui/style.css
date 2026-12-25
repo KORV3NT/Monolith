@@ -1155,6 +1155,70 @@ h3 {
   border-top: 1px solid var(--line);
   margin: 6px 10px;
 }
+/* Attente. L'apparition retardée et la barre sont animées par la carte graphique : elles avancent même si la page est occupée. */
+#busy {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  z-index: 70;
+  place-items: center;
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+}
+#busy:popover-open,
+.resuming #busy {
+  display: grid;
+}
+#busy:popover-open {
+  animation: fade 0.16s 0.12s both;
+}
+.resuming #busy {
+  background: var(--bg);
+  animation: none;
+}
+#busy > div {
+  width: min(380px, 80vw);
+  padding: 28px 30px 32px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 24px 80px #0009;
+}
+#busy p {
+  min-height: 1.5em;
+  margin: 0 0 18px;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+}
+.progress {
+  height: 8px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+}
+.progress i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  will-change: transform;
+  animation: progress 1.1s ease-in-out infinite;
+}
+@keyframes progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
 #toasts {
   position: fixed;
   right: 24px;

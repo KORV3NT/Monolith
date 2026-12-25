@@ -49,6 +49,7 @@ async function build(base) {
     root,
     ...picked,
     ...(base.fixedExe ? { exe: base.fixedExe } : {}),
+    ...(picked.official ? { note: 'This game’s anti-cheat requires its official launcher. Click Play there to start.' } : {}),
   };
 }
 
