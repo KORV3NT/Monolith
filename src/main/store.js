@@ -66,6 +66,19 @@ class Store {
     this.save();
   }
 
+  // Un jeu peut changer d'identifiant (nouveau launcher, jeu reconnu autrement) : ses réglages et son temps le suivent.
+  transfer(from, to) {
+    const { edits, stats } = this.data;
+    if (edits[from]) { edits[to] = { ...edits[from], ...edits[to] }; delete edits[from]; }
+    if (stats[from]) {
+      const a = stats[from], b = (stats[to] ||= {});
+      b.pending = [...(b.pending || []), ...(a.pending || [])];
+      b.last = Math.max(a.last || 0, b.last || 0) || null;
+      if (a.launcher && !b.launcher) b.launcher = a.launcher;
+      delete stats[from];
+    }
+  }
+
   saveFolder({ id, name, parent = null, color = null }) {
     const folders = this.data.folders;
     // Un dossier ne peut pas être rangé dans lui-même ni dans un de ses sous-dossiers.

@@ -82,7 +82,10 @@ function startScan() {
       const present = new Set(drives.map((d) => d.id.toLowerCase()));
       // Scan interrompu ou disque débranché : on garde les jeux déjà connus.
       const kept = [...old.values()].filter((g) => !found.has(g.id) && (cancelled || !present.has(String(g.root).slice(0, 2).toLowerCase())));
-      const added = games.filter((g) => !old.has(g.id));
+      const byRoot = new Map([...old.values()].filter((g) => !found.has(g.id)).map((g) => [String(g.root).toLowerCase(), g]));
+      const renamed = new Set();
+      for (const g of games) { const before = !old.has(g.id) && byRoot.get(String(g.root).toLowerCase()); if (before) { store.transfer(before.id, g.id); renamed.add(g.id); } }
+      const added = games.filter((g) => !old.has(g.id) && !renamed.has(g.id));
       const now = Date.now();
       for (const g of games) g.addedAt = old.get(g.id)?.addedAt || now;
       store.data.games = [...games, ...kept];

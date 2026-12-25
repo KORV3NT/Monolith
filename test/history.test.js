@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { applyLauncher, parseVdf, epicSessions, rockstarSessions } = require('../src/main/history');
+const { applyLauncher, parseVdf, epicSessions, epicV2Sessions, rockstarSessions } = require('../src/main/history');
 
 test('lit les blocs Steam, même imbriqués', () => {
   const v = parseVdf('"Root" { "apps" { "10" { "cloud" { "x" "1" } "Playtime" "42" } } }');
@@ -15,6 +15,13 @@ test('une partie déjà comptée par le lanceur n’est pas ajoutée deux fois',
   assert.deepEqual(s.pending, [3600]); // le lanceur ne l'a pas (encore) vue
   applyLauncher(s, { seconds: 9600, last: 2 });
   assert.deepEqual(s.pending, []); // il l'a comptée : on retire la nôtre
+});
+test('retrouve les sessions du nouveau launcher Epic', () => {
+  const l = (t, m) => `2030-01-15T${t}.000000Z  INFO eglv2_lib: src\\x.rs:1: ${m}`;
+  const log = [l('10:00:00', 'Spawning game process category=Launch.GameSpawning app_id=a:b:Sugar file_path=x'), l('11:00:00', 'Game session ended category=Launch.SessionEnded app_id=a:b:Sugar result=unobservable duration_ms=3600000'),
+    l('20:00:00', 'Spawning game process category=Launch.GameSpawning app_id=a:b:Sugar file_path=x'), l('20:10:00', 'fin')].join('\n');
+  assert.deepEqual(Object.values(epicV2Sessions(log, true)['epic-Sugar']), [3600, 600]);
+  assert.deepEqual(epicV2Sessions(log, false), { 'epic-Sugar': { '2030.01.15-10.00.00': 3600 } });
 });
 test('retrouve les sessions Rockstar', () => {
   const l = (t, m) => `[2030-01-15 ${t}.100] [DISPLAY] [Main ] [gamelaunch] ${m}`;

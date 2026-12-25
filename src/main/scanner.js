@@ -85,32 +85,65 @@ async function fromSteam(info) {
   return out;
 }
 
-async function epicArtIndex() {
+// Epic a deux générations de launcher. L'ancienne écrit dans ProgramData ; la nouvelle (fin 2026), dans LocalAppData.
+const EPIC_V1 = 'C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data';
+const EPIC_V2 = path.join(process.env.LOCALAPPDATA || '', 'com.epicgames.eglv2');
+
+// Titres et images connus d'Epic, par identifiant de catalogue ou de jeu.
+async function epicCatalog() {
+  const byItem = new Map(), titles = new Map();
   try {
-    const raw = await fsp.readFile('C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Catalog\\catcache.bin', 'utf8');
-    const list = JSON.parse(Buffer.from(raw, 'base64').toString('utf8'));
-    return new Map(list.map((i) => [i.id, i]));
-  } catch { return new Map(); }
+    const raw = await fsp.readFile(path.join(EPIC_V1, 'Catalog', 'catcache.bin'), 'utf8');
+    for (const x of JSON.parse(Buffer.from(raw, 'base64').toString('utf8'))) byItem.set(x.id, x);
+  } catch { /* nouveau launcher */ }
+  try { for (const [id, x] of Object.entries((await readJson(path.join(EPIC_V2, 'cache', 'prod', 'catalog-cache.json'))).items || {})) if (x?.item) byItem.set(id, x.item); } catch { /* ancien launcher */ }
+  const accounts = path.join(EPIC_V2, 'cache', 'prod', 'account');
+  for (const a of await readDir(accounts)) {
+    try { for (const x of (await readJson(path.join(accounts, a, 'library-cache.json'))).items || []) if (x?.appId?.appName && x.title) titles.set(x.appId.appName, x.title); } catch { /* absent */ }
+  }
+  return { byItem, titles };
 }
 
-async function fromEpic() {
-  const dir = 'C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests';
-  const catalog = await epicArtIndex();
-  const out = [];
-  for (const f of (await readDir(dir)).filter((x) => /\.item$/i.test(x))) {
-    const j = await readJson(path.join(dir, f)).catch(() => null);
-    if (!j?.LaunchExecutable || !j.InstallLocation || !(await exists(j.InstallLocation))) continue;
-    const cats = (j.AppCategories || []).join(',');
-    if (/engines|plugins|editors/i.test(cats) || /^UE_/.test(j.AppName || '')) continue;
-    const imgs = catalog.get(j.CatalogItemId)?.keyImages || [];
-    const url = (...types) => types.map((t) => imgs.find((i) => i.type === t)?.url).find(Boolean) || null;
-    out.push({
-      id: `epic-${j.AppName}`, source: 'epic', title: prettyTitle(j.DisplayName), root: j.InstallLocation,
-      exeHint: path.join(j.InstallLocation, j.LaunchExecutable), args: j.LaunchCommand || '',
-      uri: `com.epicgames.launcher://apps/${encodeURIComponent(`${j.CatalogNamespace}:${j.CatalogItemId}:${j.AppName}`)}?action=launch&silent=true`,
-      artUrls: { cover: url('DieselGameBoxTall', 'OfferImageTall'), hero: url('DieselGameBox', 'OfferImageWide') },
-    });
+function epicGame(catalog, { app, item, namespace, root, exe, args, title }) {
+  const info = catalog.byItem.get(item), imgs = info?.keyImages || [];
+  const url = (...types) => types.map((t) => imgs.find((x) => x.type === t)?.url).find(Boolean) || null;
+  const name = title || info?.title || catalog.titles.get(app);
+  return {
+    id: `epic-${app}`, source: 'epic', title: name ? prettyTitle(name) : prettyTitle(path.basename(clean(root)), true), root,
+    exeHint: exe ? path.join(root, exe) : null, args: args || '',
+    uri: `com.epicgames.launcher://apps/${encodeURIComponent(`${namespace}:${item}:${app}`)}?action=launch&silent=true`,
+    artUrls: { cover: url('DieselGameBoxTall', 'OfferImageTall'), hero: url('DieselGameBox', 'OfferImageWide') },
+  };
+}
+
+// Carte d'identité laissée par Epic dans le dossier de chaque jeu : reste valable quel que soit le launcher.
+async function epicStamp(root) {
+  const dir = path.join(root, '.egstore');
+  for (const f of (await readDir(dir)).filter((x) => /\.mancpn$/i.test(x))) {
+    const m = await readJson(path.join(dir, f)).catch(() => null);
+    if (m?.AppName) return { app: m.AppName, item: m.CatalogItemId, namespace: m.CatalogNamespace, root };
   }
+  return null;
+}
+
+async function fromEpic(catalog) {
+  const found = new Map();
+  const manifests = path.join(EPIC_V1, 'Manifests');
+  for (const f of (await readDir(manifests)).filter((x) => /\.item$/i.test(x))) {
+    const m = await readJson(path.join(manifests, f)).catch(() => null);
+    if (!m?.LaunchExecutable || !m.InstallLocation || /engines|plugins|editors/i.test((m.AppCategories || []).join(','))) continue;
+    found.set(m.AppName, { app: m.AppName, item: m.CatalogItemId, namespace: m.CatalogNamespace, root: m.InstallLocation, exe: m.LaunchExecutable, args: m.LaunchCommand, title: m.DisplayName });
+  }
+  const lines = (await fsp.readFile(path.join(EPIC_V2, 'installations.jsonl'), 'utf8').catch(() => '')).split('\n');
+  for (const line of lines) {
+    let m = null;
+    try { m = JSON.parse(line); } catch { continue; }
+    // « ue » : Unreal Engine et ses outils, pas des jeux.
+    if (!m?.artifactId || !m.dir || !m.launchExecutable || m.namespace === 'ue' || m.complete === false) continue;
+    found.set(m.artifactId, { app: m.artifactId, item: m.itemId, namespace: m.namespace, root: m.dir, exe: m.launchExecutable, args: m.launchCommand });
+  }
+  const out = [];
+  for (const g of found.values()) if (!/^UE_/.test(g.app) && (await exists(g.root))) out.push(epicGame(catalog, g));
   return out;
 }
 
@@ -287,8 +320,9 @@ async function scan(opts = {}, emit = () => {}) {
   const errors = [];
   const safe = async (name, fn) => { try { return await fn(); } catch (e) { errors.push(`${name} : ${e.message}`); return []; } };
 
+  const epic = await epicCatalog();
   const lists = [
-    await safe('Riot', () => fromRiot(info)), await safe('Steam', () => fromSteam(info)), await safe('Epic', fromEpic),
+    await safe('Riot', () => fromRiot(info)), await safe('Steam', () => fromSteam(info)), await safe('Epic', () => fromEpic(epic)),
     await safe('GOG', () => fromGog(info)), await safe('Ubisoft', () => fromUbisoft(info)), await safe('Xbox', () => fromXbox(info)),
     await safe('Registre', () => fromRegistry(info)),
   ];
@@ -315,7 +349,9 @@ async function scan(opts = {}, emit = () => {}) {
     if (info.steam) allRoots.push(clean(info.steam));
     dirs = await walk(drives, allRoots, opts, async (root, sig) => {
       const title = prettyTitle(path.basename(root), true);
-      const g = await build({ id: idFor('disk', root), source: 'disk', title, root, confidence: sig.score >= 5 ? 'high' : 'low', why: sig.why });
+      const stamp = await epicStamp(root);
+      if (stamp && ids.has(`epic-${stamp.app}`)) return;
+      const g = await build(stamp ? { ...epicGame(epic, stamp), why: sig.why } : { id: idFor('disk', root), source: 'disk', title, root, confidence: sig.score >= 5 ? 'high' : 'low', why: sig.why });
       if (!g.exe) return;
       // Le parcours est parallèle : un indice faible peut être lu avant un indice fort du même jeu.
       if (g.candidates.some((p) => /-shipping\.exe$/i.test(p))) g.confidence = 'high';

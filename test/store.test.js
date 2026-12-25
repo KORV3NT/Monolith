@@ -29,6 +29,15 @@ test('supprimer un dossier remonte son contenu', () => {
   assert.equal(s.data.folders.find((f) => f.id === c.id).parent, a.id);
   s.flush();
 });
+test('un jeu qui change d’identifiant garde ses réglages et son temps', () => {
+  const s = fresh();
+  s.edit(['disk-1'], { favorite: true, title: 'RL' }); s.data.stats['disk-1'] = { pending: [100], last: 5 };
+  s.data.stats['epic-1'] = { pending: [], launcher: { seconds: 900, last: 3 } };
+  s.transfer('disk-1', 'epic-1');
+  assert.deepEqual(s.data.edits, { 'epic-1': { favorite: true, title: 'RL' } });
+  assert.deepEqual(s.data.stats, { 'epic-1': { pending: [100], launcher: { seconds: 900, last: 3 }, last: 5 } });
+  s.flush();
+});
 test('refuse les boucles de dossiers', () => {
   const s = fresh();
   const a = s.saveFolder({ name: 'A' }), b = s.saveFolder({ name: 'B', parent: a.id });
