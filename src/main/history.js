@@ -161,10 +161,19 @@ function readHistory({ steamDir, epicKnown = {}, rockstarKnown = {}, games = [],
 }
 
 // Reporte le total du lanceur sans compter deux fois les parties mesurées par Monolith.
+// Chaque partie retient `base`, le total du lanceur au moment du lancement : peu importe qui des deux note la partie en premier.
 function applyLauncher(stat, fresh) {
-  stat.pending ||= [];
-  let gained = fresh.seconds - (stat.launcher?.seconds || 0);
-  stat.pending = stat.pending.filter((s) => { if (gained < s * 0.5) return true; gained -= s; return false; });
+  const known = stat.launcher?.seconds || 0;
+  let level = 0;
+  stat.pending = (stat.pending || [])
+    .map((p) => (typeof p === 'number' ? { s: p, base: Math.max(0, known - p) } : p)) // ancien format
+    .filter((p) => {
+      const from = Math.max(p.base, level), gained = fresh.seconds - from;
+      if (gained < p.s * 0.5) return true;
+      level = from + Math.min(p.s, gained);
+      return false;
+    });
+  for (const p of stat.pending) p.base = Math.max(p.base, level);
   stat.launcher = fresh;
   return stat;
 }

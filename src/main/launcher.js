@@ -4,22 +4,34 @@ const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const POLL = 5000;
+const TICK = 1000;
+const LIST_EVERY = 3000; // liste complète des processus : plus coûteuse, donc plus rare
 const START_TIMEOUT = 90000; // au-delà, on considère que le jeu n'a pas démarré
 const QUICK_EXIT = 20000;
+
+// Relais qui précèdent le jeu : leur présence ne prouve pas que le jeu tourne.
+const RELAY = /launch|^start_protected_game$|^play(gtav|rdr2)$|_be$|_eac$/i;
+// Noms trop répandus : on ignore ceux qui tournaient déjà avant le lancement.
+const COMMON = /^(launcher|game|main|start|client|app|play)$/i;
 
 // Découpe une ligne d'arguments en respectant les guillemets.
 function splitArgs(line) {
   return [...String(line || '').matchAll(/(?:[^\s"]+|"[^"]*")+/g)].map((m) => m[0].replace(/"/g, ''));
 }
 
-function runningNames() {
+// [{ name, pid }] de tous les processus, ou null si Windows ne répond pas
+function processes() {
   return new Promise((resolve) => {
     execFile('tasklist.exe', ['/fo', 'csv', '/nh'], { windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, out) => {
       if (err) return resolve(null);
-      resolve(new Set([...out.matchAll(/^"([^"]+)"/gm)].map((m) => m[1].replace(/\.exe$/i, '').toLowerCase())));
+      resolve([...out.matchAll(/^"([^"]+)","(\d+)"/gm)].map((m) => ({ name: m[1].replace(/\.exe$/i, '').toLowerCase(), pid: Number(m[2]) })));
     });
   });
+}
+
+// true : vivant ; false : terminé ; null : protégé (anti-triche), impossible à dire sans la liste complète
+function alive(pid) {
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'ESRCH' ? false : null; }
 }
 
 class Launcher {
@@ -32,10 +44,11 @@ class Launcher {
   // mode : 'direct' (exécutable) ou 'launcher' (Steam, Epic…)
   async launch(game, mode = game.launchMode || 'direct') {
     if (this.sessions.has(game.id)) throw new Error('Ce jeu est déjà en cours.');
+    const before = new Set(((await processes()) || []).map((p) => p.pid));
     if (mode === 'launcher' && game.uri) await this.openExternal(game.uri);
     else if (game.aumid && !game.exeOverride) this.detach('explorer.exe', [`shell:AppsFolder\\${game.aumid}`]);
     else await this.direct(game);
-    this.track(game, mode);
+    this.track(game, mode, before);
   }
 
   detach(file, args, options = {}) {
@@ -73,11 +86,13 @@ class Launcher {
     });
   }
 
-  track(game, mode) {
+  track(game, mode, before = new Set()) {
     const exe = game.exeOverride || game.exe;
     const names = new Set((game.procNames || []).map((n) => n.toLowerCase()));
     if (exe && game.source !== 'riot') names.add(path.basename(exe, path.extname(exe)).toLowerCase());
-    const s = { id: game.id, asked: Date.now(), start: null, lastSeen: null, misses: 0 };
+    const hasReal = [...names].some((n) => !RELAY.test(n));
+    // pids : processus du jeu vus à la dernière liste ; real : le vrai jeu a été vu, les relais ne comptent plus
+    const s = { id: game.id, asked: Date.now(), start: null, realStart: null, lastSeen: null, real: false, pids: [], listedAt: 0 };
     this.sessions.set(game.id, s);
     this.onEvent({ type: 'started', id: game.id });
     const canFallback = mode === 'direct' && !!game.uri;
@@ -87,23 +102,31 @@ class Launcher {
       this.onEvent({ type: 'ended', id: game.id, seconds, failed, canFallback });
     };
     s.stop = () => finish(s.start ? Math.round((s.lastSeen - s.start) / 1000) : 0, false);
+
     let busy = false;
-    s.timer = setInterval(async () => {
-      if (busy) return;
-      busy = true;
-      const running = await runningNames();
-      busy = false;
-      if (!running || !this.sessions.has(game.id)) return;
+    const tick = async () => {
       const now = Date.now();
-      if ([...names].some((n) => running.has(n))) {
-        s.start ??= s.asked;
-        s.lastSeen = now;
-        s.misses = 0;
-      } else if (s.start) {
-        // Trois absences de suite : les relais lanceur -> jeu ne coupent pas la session.
-        if (++s.misses >= 3) { const ms = s.lastSeen - s.start; finish(Math.round(ms / 1000), ms < QUICK_EXIT); }
-      } else if (now - s.asked > START_TIMEOUT) finish(0, true);
-    }, POLL);
+      const states = s.pids.map(alive);
+      if (states.includes(true)) { s.lastSeen = now; return; }
+      // Processus protégé : seule la liste complète fait foi, à un rythme plus lent.
+      if (states.includes(null) && now - s.listedAt < LIST_EVERY) return;
+      if (!s.start && now - s.listedAt < LIST_EVERY) return;
+      s.listedAt = now;
+      const list = await processes();
+      if (!list || !this.sessions.has(game.id)) return;
+      const mine = list.filter((p) => names.has(p.name) && !(COMMON.test(p.name) && before.has(p.pid)));
+      const real = mine.filter((p) => !RELAY.test(p.name));
+      if (real.length && !s.real) { s.real = true; s.realStart = now; }
+      s.pids = (s.real ? real : mine).map((p) => p.pid);
+      if (s.pids.length) { s.start ??= s.asked; s.lastSeen = Date.now(); return; }
+      if (!s.start) { if (now - s.asked > START_TIMEOUT) finish(0, true); return; }
+      // Seul un relais est passé : le jeu peut encore mettre du temps à arriver.
+      if (!s.real && hasReal && now - s.asked < START_TIMEOUT) return;
+      // Un jeu qui a vraiment tourné s'arrête tout de suite ; un démarrage très bref peut cacher un second processus.
+      const grace = s.real && s.lastSeen - s.realStart > QUICK_EXIT ? 1500 : 8000;
+      if (now - s.lastSeen >= grace) { const ms = s.lastSeen - s.start; finish(Math.round(ms / 1000), ms < QUICK_EXIT); }
+    };
+    s.timer = setInterval(() => { if (!busy) { busy = true; tick().finally(() => { busy = false; }); } }, TICK);
   }
 
   stopAll() { for (const s of [...this.sessions.values()]) s.stop(); }

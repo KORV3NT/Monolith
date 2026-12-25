@@ -7,14 +7,29 @@ test('lit les blocs Steam, même imbriqués', () => {
   const v = parseVdf('"Root" { "apps" { "10" { "cloud" { "x" "1" } "Playtime" "42" } } }');
   assert.equal(v.root.apps['10'].playtime, '42');
 });
-test('une partie déjà comptée par le lanceur n’est pas ajoutée deux fois', () => {
-  const s = applyLauncher({ pending: [600] }, { seconds: 6000, last: 1 });
-  assert.deepEqual(s.pending, []); // premier import : le total du lanceur fait foi
-  s.pending.push(3600);
+test('une partie n’est comptée qu’une fois, quel que soit l’ordre', () => {
+  const s = { launcher: { seconds: 6000, last: 1 }, pending: [{ s: 3600, base: 6000 }] };
   applyLauncher(s, { seconds: 6000, last: 1 });
-  assert.deepEqual(s.pending, [3600]); // le lanceur ne l'a pas (encore) vue
+  assert.equal(s.pending.length, 1); // le lanceur ne l'a pas (encore) vue
   applyLauncher(s, { seconds: 9600, last: 2 });
-  assert.deepEqual(s.pending, []); // il l'a comptée : on retire la nôtre
+  assert.equal(s.pending.length, 0);
+  // Le lanceur a noté la partie AVANT que Monolith ne la termine.
+  s.pending.push({ s: 55, base: 9600 });
+  applyLauncher(s, { seconds: 9600, last: 2 });
+  assert.equal(s.pending.length, 1);
+  applyLauncher(s, { seconds: 9639, last: 3 });
+  assert.equal(s.pending.length, 0);
+  s.pending.push({ s: 40, base: 9600 });
+  applyLauncher(s, { seconds: 9639, last: 3 });
+  assert.equal(s.pending.length, 0);
+});
+test('deux parties, une seule vue par le lanceur', () => {
+  const s = { launcher: { seconds: 100, last: 1 }, pending: [{ s: 50, base: 100 }, { s: 50, base: 100 }] };
+  applyLauncher(s, { seconds: 150, last: 2 });
+  assert.deepEqual(s.pending, [{ s: 50, base: 150 }]);
+});
+test('corrige les doublons enregistrés par l’ancienne version', () => {
+  assert.deepEqual(applyLauncher({ launcher: { seconds: 5000 }, pending: [55] }, { seconds: 5000, last: 1 }).pending, []);
 });
 test('retrouve les sessions du nouveau launcher Epic', () => {
   const l = (t, m) => `2030-01-15T${t}.000000Z  INFO eglv2_lib: src\\x.rs:1: ${m}`;

@@ -44,9 +44,10 @@ function games() {
 }
 const TRACKED = ['steam', 'gog']; // lanceurs dont le total est fiable
 function playtime(g, e, st) {
-  const own = (st.pending || []).reduce((a, b) => a + b, 0);
-  const seconds = (st.launcher?.seconds || 0) + own + (Number(e.extraHours) || 0) * 3600;
-  return { seconds, last: Math.max(st.last || 0, st.launcher?.last || 0, g.winLast || 0), timeKnown: seconds > 0 || TRACKED.includes(g.source) };
+  const own = (st.pending || []).reduce((a, p) => a + (p.s ?? p), 0);
+  const counted = (st.launcher?.seconds || 0) + own;
+  const seconds = Math.max(0, Math.round(counted + (Number(e.extraHours) || 0) * 3600));
+  return { seconds, counted, last: Math.max(st.last || 0, st.launcher?.last || 0, g.winLast || 0), timeKnown: seconds > 0 || TRACKED.includes(g.source) };
 }
 const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const visible = (g) => !g.hidden && !g.review;
@@ -381,7 +382,7 @@ function renderDetail() {
       h('div.row', {}, g.live ? h('button.primary.big', { 'data-key': 'd-stop', title: 'Arrête le compteur sans fermer le jeu', onclick: () => api.stopTracking(g.id) }, 'En cours : arrêter le compteur') : h('button.primary.big', { 'data-key': 'd-play', onclick: () => launch(g.id) }, icon('play'), 'Jouer'),
         iconButton('heart', g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', () => edit({ favorite: g.favorite ? null : true }), { cls: '.big', 'data-key': 'd-fav', 'aria-pressed': String(!!g.favorite) })),
       g.note && h('p.note', {}, g.note),
-      h('dl', {}, ...[['Temps de jeu', timeOf(g)], ['Dernière partie', lastOf(g)]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
+      h('dl', {}, h('div', {}, h('dt', {}, 'Temps de jeu'), h('dd', {}, timeOf(g)), !TRACKED.includes(g.source) && h('button.fix', { 'data-key': 'd-time', onclick: () => fixTime(g) }, g.extraHours ? 'Modifier' : 'Corriger')), h('div', {}, h('dt', {}, 'Dernière partie'), h('dd', {}, lastOf(g)))),
       !(hasCover(g) && hasHero(g)) && h('div.colorpick', {}, h('span', {}, hasCover(g) ? 'Couleur de fond, sans bannière' : 'Couleur, sans jaquette'),
         h('div', {}, GAME_COLORS.map((c) => h('button', { 'data-key': `d-c${c}`, 'aria-label': `Couleur ${c}`, 'aria-pressed': String(g.color === c), vars: { '--c': c }, onclick: () => { previewColor(g.id, c); edit({ color: c }); } })),
           h('label', { title: 'Choisir n’importe quelle couleur' }, icon('plus'), h('input', { type: 'color', 'data-key': 'd-color', 'aria-label': 'Couleur personnalisée', value: g.color || '#5b6cff', oninput: (e) => previewColor(g.id, e.target.value), onchange: (e) => edit({ color: e.target.value }) })),
@@ -390,7 +391,6 @@ function renderDetail() {
         field('Titre', h('input', text('title'))),
         field('Dossier', h('select', { 'data-key': 'd-folder', onchange: (e) => edit({ folder: e.target.value || null }) }, folderOptions(g.folder))),
         field('Tags, séparés par des virgules', h('input', text('tags', { value: (g.tags || []).join(', '), onchange: (e) => { const t = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); edit({ tags: t.length ? t : null }); } }))),
-        !TRACKED.includes(g.source) && field(g.source === 'epic' || g.source === 'rockstar' ? `Heures à ajouter (${SOURCES[g.source]} ne garde que les parties récentes)` : 'Heures déjà jouées ailleurs', h('input', text('extraHours', { type: 'number', min: 0, step: 0.5, placeholder: '0', onchange: (e) => edit({ extraHours: Math.max(0, Number(e.target.value)) || null }) }))),
         field('Notes', h('textarea', text('notes')))),
       section('Lancement',
         g.uri && field('Méthode', h('select', { 'data-key': 'd-mode', onchange: (e) => edit({ launchMode: e.target.value === 'launcher' ? 'launcher' : null }) }, h('option', { value: 'direct' }, 'Directement'), h('option', { value: 'launcher', selected: g.launchMode === 'launcher' }, `Avec ${SOURCES[g.source]}`))),
@@ -500,13 +500,29 @@ function folderMenu(e, f) {
     f.parent ? ['Sortir de son dossier parent', () => api.saveFolder({ ...f, parent: null })] : false, null,
     ['Supprimer le dossier', async () => { if (await ask({ title: `Supprimer « ${f.name} » ?`, text: 'Ses jeux et sous-dossiers remontent d’un niveau. Rien n’est effacé du disque.', ok: 'Supprimer' })) api.deleteFolder(f.id); }]]);
 }
-function ask({ title, text, value, color, ok }) {
+// « 312 h 30 », « 312h », « 312,5 » ou « 45 min » -> secondes
+function parseTime(text) {
+  const t = String(text).toLowerCase().replace(',', '.').trim();
+  const m = t.match(/^(\d+(?:\.\d+)?)\s*(?:h(?:eures?)?\s*(?:(\d+)\s*(?:m(?:in(?:utes?)?)?)?)?)?$/), min = t.match(/^(\d+)\s*m(?:in(?:utes?)?)?$/);
+  return min ? min[1] * 60 : m ? Math.round(m[1] * 3600 + (m[2] || 0) * 60) : null;
+}
+// L'utilisateur recopie le vrai total ; Monolith garde l'écart et continue d'ajouter les parties suivantes.
+async function fixTime(g) {
+  const where = g.source === 'disk' || g.source === 'manual' || g.source === 'autre' ? 'le jeu' : SOURCES[g.source];
+  const r = await ask({ title: 'Temps de jeu réel', text: `Recopie le total affiché par ${where}, par exemple « 312 h 30 ». Tes prochaines parties s’y ajouteront. Laisse vide pour revenir au calcul automatique.`, value: g.seconds ? `${Math.floor(g.seconds / 3600)} h ${String(Math.floor((g.seconds % 3600) / 60)).padStart(2, '0')}` : '', ok: 'Enregistrer', label: 'Temps de jeu', optional: true });
+  if (!r) return;
+  if (!r.value) return api.edit([g.id], { extraHours: null });
+  const seconds = parseTime(r.value);
+  if (seconds === null) return toast('Je n’ai pas compris cette durée. Écris par exemple 312 h 30.');
+  api.edit([g.id], { extraHours: (seconds - byId(g.id).counted) / 3600 || null });
+}
+function ask({ title, text, value, color, ok, label = 'Nom', optional = false }) {
   const d = $('#ask');
   return new Promise((resolve) => {
     let result = null, chosen = color;
-    const input = value !== undefined && h('input', { value, maxlength: 80, 'aria-label': 'Nom', placeholder: 'Nom du dossier' });
+    const input = value !== undefined && h('input', { value, maxlength: 80, 'aria-label': label, placeholder: optional ? 'Automatique' : 'Nom du dossier' });
     const colors = color && h('div.colors', {}, FOLDER_COLORS.map((c) => h('button', { type: 'button', 'aria-label': `Couleur ${c}`, 'aria-pressed': String(c === color), vars: { '--c': c }, onclick: (e) => { chosen = c; for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target)); } })));
-    d.replaceChildren(h('form', { onsubmit: (e) => { e.preventDefault(); if (input && !input.value.trim()) return input.focus(); result = { value: input ? input.value.trim() : true, color: chosen }; d.close(); } },
+    d.replaceChildren(h('form', { onsubmit: (e) => { e.preventDefault(); if (input && !optional && !input.value.trim()) return input.focus(); result = { value: input ? input.value.trim() : true, color: chosen }; d.close(); } },
       h('h2', {}, title), text && h('p', {}, text), input, colors, h('div.row', {}, h('button', { type: 'button', onclick: () => d.close() }, 'Annuler'), h('button.primary', {}, ok))));
     d.onclose = () => resolve(result);
     d.showModal(); (input || $('.primary', d)).focus();

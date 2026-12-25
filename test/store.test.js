@@ -35,7 +35,7 @@ test('un jeu qui change d’identifiant garde ses réglages et son temps', () =>
   s.data.stats['epic-1'] = { pending: [], launcher: { seconds: 900, last: 3 } };
   s.transfer('disk-1', 'epic-1');
   assert.deepEqual(s.data.edits, { 'epic-1': { favorite: true, title: 'RL' } });
-  assert.deepEqual(s.data.stats, { 'epic-1': { pending: [100], launcher: { seconds: 900, last: 3 }, last: 5 } });
+  assert.deepEqual(s.data.stats, { 'epic-1': { pending: [{ s: 100, base: 900 }], launcher: { seconds: 900, last: 3 }, last: 5 } });
   s.flush();
 });
 test('refuse les boucles de dossiers', () => {

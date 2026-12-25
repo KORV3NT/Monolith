@@ -53,6 +53,7 @@ function applySystemSettings() {
 // ---------- Temps de jeu des lanceurs ----------
 
 let historyAt = 0;
+const bases = new Map(); // total du lanceur au moment où chaque partie a commencé
 function importHistory(force) {
   if (!force && Date.now() - historyAt < 60000) return;
   historyAt = Date.now();
@@ -182,6 +183,7 @@ const handlers = {
   async launch(id, mode) {
     const g = store.game(id);
     if (!g) return { error: 'Jeu introuvable.' };
+    bases.set(id, store.data.stats[id]?.launcher?.seconds || 0);
     try { await launcher.launch(g, mode); } catch (e) { return { error: e.message }; }
     (store.data.stats[id] ||= {}).last = Date.now();
     store.save(); pushState();
@@ -256,7 +258,7 @@ else {
       openExternal: (u) => shell.openExternal(u),
       onEvent(e) {
         if (e.type === 'ended') {
-          if (e.seconds > 0) ((store.data.stats[e.id] ||= {}).pending ||= []).push(e.seconds);
+          if (e.seconds > 0) ((store.data.stats[e.id] ||= {}).pending ||= []).push({ s: e.seconds, base: bases.get(e.id) || 0 });
           store.save();
           if (quitting) return; // Monolith se ferme : la partie est notée, il n'y a plus de fenêtre à réafficher
           setTimeout(() => importHistory(true), 15000);

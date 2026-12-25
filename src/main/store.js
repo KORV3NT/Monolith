@@ -72,7 +72,9 @@ class Store {
     if (edits[from]) { edits[to] = { ...edits[from], ...edits[to] }; delete edits[from]; }
     if (stats[from]) {
       const a = stats[from], b = (stats[to] ||= {});
-      b.pending = [...(b.pending || []), ...(a.pending || [])];
+      // Sans total de lanceur jusqu'ici, ces parties se comparent au total actuel du nouveau.
+      const base = a.launcher ? 0 : b.launcher?.seconds || 0;
+      b.pending = [...(b.pending || []), ...(a.pending || []).map((p) => (typeof p === 'number' ? { s: p, base } : { ...p, base: Math.max(p.base, base) }))];
       b.last = Math.max(a.last || 0, b.last || 0) || null;
       if (a.launcher && !b.launcher) b.launcher = a.launcher;
       delete stats[from];
