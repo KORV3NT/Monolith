@@ -1,0 +1,14 @@
+{
+  "name": "monolith",
+  "productName": "Monolith",
+  "version": "1.0.0",
+  "description": "Tous tes jeux, un seul bloc.",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "scan": "node scripts/scan-cli.js",
+    "build": "node scripts/build.js"
+  }
+}
