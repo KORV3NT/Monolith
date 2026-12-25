@@ -22,7 +22,7 @@ body:
     id: version
     attributes:
       label: Monolith version
-      description: In Customize > Advanced, at the very bottom.
+      description: In Settings > Advanced, at the very bottom.
       placeholder: 1.0.0
     validations:
       required: true

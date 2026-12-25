@@ -2106,7 +2106,7 @@ function drawSettings() {
     h(
       'header',
       {},
-      h('h1', {}, t('Customize')),
+      h('h1', {}, t('Settings')),
       iconButton('close', t('Close'), () => d.close()),
     ),
     h(

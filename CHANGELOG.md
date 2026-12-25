@@ -10,6 +10,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 - Loading screen with a progress bar while the language or the design changes.
 
+### Changed
+
+- The “Customize” button is now called “Settings”.
+
 ### Fixed
 
 - Games protected by the ACE anti-cheat, such as Arena Breakout: Infinite, now start through their official launcher.
