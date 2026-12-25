@@ -349,7 +349,6 @@ function renderMain() {
       h('div.tools', {},
       ui.nav === 'review' && list.length ? h('button', { onclick: () => api.edit(list.map((g) => g.id), { confirmed: true }) }, 'Tout garder') : null,
       folderId || ui.nav === 'library' ? h('button', { 'data-key': 'new-folder', onclick: () => newFolder(folderId) }, icon('folder'), folderId ? 'Nouveau sous-dossier' : 'Nouveau dossier') : null,
-      list.length > 1 && h('button', { 'data-key': 'random', title: 'Choisit un jeu de cette liste au hasard', onclick: () => { const g = list[Math.floor(Math.random() * list.length)]; openDetail(g.id); $(`[data-id="${CSS.escape(g.id)}"]`)?.scrollIntoView({ block: 'center' }); } }, icon('dice'), 'Jeu au hasard'),
       h('label.sort', {}, h('span', {}, 'Trier par'), h('select', { 'data-key': 'sort', onchange: save('sort') }, Object.entries(SORTS).map(([k, [n]]) => h('option', { value: k, selected: s.sort === k }, n)))),
       h('button', { 'data-key': 'dir', title: 'Cliquer pour inverser l’ordre', onclick: () => setSetting('sortDir', -s.sortDir) }, icon('order'), (ORDERS[s.sort] || ORDERS.title)[s.sortDir > 0 ? 0 : 1]),
       h('div.seg', { role: 'group', 'aria-label': 'Affichage' }, [['grid', 'Grille'], ['list', 'Liste']].map(([v, n]) => h('button', { 'data-key': `view-${v}`, 'aria-pressed': String(s.view === v), onclick: () => setSetting('view', v) }, icon(v), n))))),

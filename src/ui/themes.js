@@ -36,7 +36,6 @@ const ICONS = {
   sliders: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.700"/><circle cx="8" cy="16" r="2.700"/>',
   refresh: '<path d="M20 12a8 8 0 1 1-2.600-5.900M20 3.500V8h-4.500"/>',
   folder: '<path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
-  dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" stroke-width="2.600"/>',
   grid: '<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/>',
   order: '<path d="M8 4.500v15M4.500 16L8 19.500 11.500 16M16 19.500v-15M12.500 8L16 4.500 19.500 8"/>',
   download: '<path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/>',
