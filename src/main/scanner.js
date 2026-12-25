@@ -374,7 +374,7 @@ async function scan(opts = {}, emit = () => {}) {
   return { games, errors, steam: info.steam ? clean(info.steam) : null, runs: windowsRuns(info.runs), drives: info.drives, dirs, ms: Date.now() - t0, cancelled: !!opts.isCancelled?.() };
 }
 
-module.exports = { scan, windowsRuns, prettyTitle, signals, gameRoot, clean, idFor };
+module.exports = { epicCatalog, epicGame, steamArt, scan, windowsRuns, prettyTitle, signals, gameRoot, clean, idFor };
 
 // Exécution dans un thread séparé, pour garder l'interface fluide.
 const { parentPort, workerData, isMainThread } = require('node:worker_threads');

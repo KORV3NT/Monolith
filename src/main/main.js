@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, net, safeStorage } = require('electron');
 const { Worker } = require('node:worker_threads');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -9,7 +9,8 @@ const { Launcher } = require('./launcher');
 const { findArt } = require('./art');
 const { readHistory, applyLauncher } = require('./history');
 const { prettyTitle, idFor } = require('./scanner');
-const { pickExe } = require('./exe-picker');
+const { pickExe, norm } = require('./exe-picker');
+const { epicOwned, gogOwned, steamOwned, validKey } = require('./library');
 
 // Dossier de données séparé pour les essais.
 if (process.env.MONOLITH_DATA) app.setPath('userData', process.env.MONOLITH_DATA);
@@ -17,7 +18,9 @@ if (process.env.MONOLITH_DATA) app.setPath('userData', process.env.MONOLITH_DATA
 let win, store, launcher, tray, scanWorker, artBusy = false, quitting = false;
 const ICON = path.join(__dirname, '..', 'ui', 'icon.png');
 const send = (e) => { if (win && !win.isDestroyed()) win.webContents.send('event', e); };
-const state = () => ({ ...store.data, running: [...launcher.sessions.keys()], scanning: !!scanWorker, version: app.getVersion() });
+// La clé Steam ne quitte jamais ce processus : l'interface sait seulement si elle existe.
+const withoutKey = ({ steamKey, ...data }) => data;
+const state = () => ({ ...withoutKey(store.data), hasSteamKey: !!store.data.steamKey, running: [...launcher.sessions.keys()], scanning: !!scanWorker, version: app.getVersion() });
 const pushState = () => send({ type: 'state', state: state() });
 
 function show() { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -59,7 +62,43 @@ function importHistory(force) {
   historyAt = Date.now();
   const found = readHistory({ steamDir: store.data.steamDir, epicKnown: store.data.epicSessions, rockstarKnown: store.data.rockstarSessions, games: store.data.games, documents: app.getPath('documents') });
   for (const g of store.data.games) if (found[g.id]) applyLauncher((store.data.stats[g.id] ||= {}), found[g.id]);
+  for (const g of store.data.owned) {
+    const a = found[g.id], b = g.played;
+    if (a || b?.seconds || b?.last) applyLauncher((store.data.stats[g.id] ||= {}), { seconds: Math.max(a?.seconds || 0, b?.seconds || 0), last: Math.max(a?.last || 0, b?.last || 0) });
+  }
   store.save(); pushState();
+}
+
+// ---------- Jeux possédés, non installés ----------
+
+// Adresse de remplacement réservée aux essais, ignorée par l'exécutable.
+const STEAM_API = (!app.isPackaged && process.env.MONOLITH_STEAM_API) || undefined;
+const webFetch = (u, o) => net.fetch(u, { ...o, credentials: 'omit' });
+const steamKey = () => { try { return store.data.steamKey && safeStorage.decryptString(Buffer.from(store.data.steamKey, 'base64')); } catch { return null; } };
+
+async function refreshOwned(freshSteam) {
+  const { data } = store, info = {}, lists = {};
+  if (data.settings.ownedGames) {
+    // Une source illisible garde sa dernière liste connue.
+    const keep = (source) => data.owned.filter((g) => g.source === source);
+    for (const [source, read] of [['epic', epicOwned], ['gog', gogOwned]]) {
+      try { lists[source] = await read(); info[source] = { total: lists[source].length }; } catch { lists[source] = keep(source); info[source] = { total: data.ownedInfo[source]?.total || 0, error: 'Bibliothèque illisible pour l’instant.' }; }
+    }
+    const key = freshSteam ? null : steamKey();
+    if (freshSteam || key) {
+      try { lists.steam = freshSteam || (await steamOwned(webFetch, { key, steamDir: data.steamDir, api: STEAM_API })); info.steam = { total: lists.steam.length }; } catch (e) { lists.steam = keep('steam'); info.steam = { total: data.ownedInfo.steam?.total || 0, error: e.message }; }
+    } else if (data.steamKey) { lists.steam = keep('steam'); info.steam = { total: data.ownedInfo.steam?.total || 0, error: 'Clé illisible sur ce PC. Saisis-la de nouveau.' }; }
+  }
+  // Un jeu déjà installé, même par un autre launcher, n'a pas à être proposé à l'installation.
+  const ids = new Set(data.games.map((g) => g.id)), titles = new Set(data.games.filter((g) => g.kind !== 'tool').map((g) => norm(g.title)));
+  const old = new Map(data.owned.map((g) => [g.id, g])), out = new Map();
+  for (const g of Object.values(lists).flat()) {
+    if (ids.has(g.id) || out.has(g.id) || titles.has(norm(g.title))) continue;
+    const before = old.get(g.id);
+    out.set(g.id, { ...g, kind: 'game', art: mergeArt(before?.art, g.art), artTried: before?.artTried, artVersion: before?.artVersion, addedAt: before?.addedAt || Date.now() });
+  }
+  data.owned = [...out.values()]; data.ownedInfo = info;
+  importHistory(true);
 }
 
 // ---------- Scan ----------
@@ -98,8 +137,8 @@ function startScan() {
       }
       importHistory(true);
       store.save();
+      refreshOwned().catch(() => {}).then(() => fetchMissingArt());
       finish({ type: 'scan-done', total: games.length, added: added.length, first: old.size === 0, ms: m.result.ms, errors: m.result.errors, cancelled });
-      fetchMissingArt();
     } else if (m.type === 'error') finish({ type: 'scan-error', message: m.message });
     else send(m);
   });
@@ -121,20 +160,24 @@ async function fetchMissingArt(force = false) {
   if (artBusy || !store.data.settings.onlineArt) return;
   artBusy = true;
   try {
-    const dir = path.join(store.dir, 'images');
     const week = 7 * 864e5;
-    const todo = [...store.data.games, ...store.data.manual].filter((g) => g.kind !== 'tool' && (!g.art?.cover || !g.art?.hero || !g.art?.logo) && (force || !g.artTried || g.artVersion !== ART_VERSION || Date.now() - g.artTried > week));
+    const missing = new Set(store.data.owned.map((g) => g.id));
+    const todo = [...store.data.games, ...store.data.manual, ...store.data.owned].filter((g) => g.kind !== 'tool' && (!g.art?.cover || (!missing.has(g.id) && (!g.art?.hero || !g.art?.logo))) && (force || !g.artTried || g.artVersion !== ART_VERSION || Date.now() - g.artTried > week));
     for (const g of todo) {
-      const title = store.data.edits[g.id]?.title || g.title;
-      const art = await findArt((u, o) => net.fetch(u, { ...o, credentials: 'omit' }), { ...g, title }, dir).catch(() => null);
-      const live = store.data.games.find((x) => x.id === g.id) || store.data.manual.find((x) => x.id === g.id);
-      if (!live) continue;
-      if (art) live.art = art;
-      live.artTried = Date.now(); live.artVersion = ART_VERSION;
-      store.save();
-      send({ type: 'art', id: g.id, art: live.art });
+      await artOf(g, { coverOnly: missing.has(g.id) });
     }
   } finally { artBusy = false; }
+}
+
+async function artOf(g, options) {
+  const title = store.data.edits[g.id]?.title || g.title;
+  const art = await findArt(webFetch, { ...g, title }, path.join(store.dir, 'images'), options).catch(() => null);
+  const live = [...store.data.games, ...store.data.manual, ...store.data.owned].find((x) => x.id === g.id);
+  if (!live) return;
+  if (art) live.art = { ...live.art, ...art };
+  live.artTried = Date.now(); live.artVersion = ART_VERSION;
+  store.save();
+  send({ type: 'art', id: g.id, art: live.art });
 }
 
 // ---------- Ajout manuel ----------
@@ -199,6 +242,7 @@ const handlers = {
     Object.assign(store.data.settings, patch); store.save();
     const system = ['autostart', 'shortcut'].some((k) => k in patch);
     if (patch.onlineArt) fetchMissingArt();
+    if ('ownedGames' in patch) refreshOwned().catch(() => {}).then(() => fetchMissingArt());
     return system ? applySystemSettings() : true;
   },
   edit(ids, patch) {
@@ -228,7 +272,7 @@ const handlers = {
   async exportData() {
     const r = await dialog.showSaveDialog(win, { defaultPath: 'monolith-sauvegarde.json', filters: [{ name: 'Sauvegarde Monolith', extensions: ['json'] }] });
     if (r.canceled) return false;
-    await fsp.writeFile(r.filePath, JSON.stringify(store.data, null, 1));
+    await fsp.writeFile(r.filePath, JSON.stringify(withoutKey(store.data), null, 1)); // sans la clé Steam
     return true;
   },
   async importData() {
@@ -237,10 +281,34 @@ const handlers = {
     const d = JSON.parse(await fsp.readFile(f, 'utf8').catch(() => 'null') || 'null');
     if (!d?.settings || !Array.isArray(d.games)) return { error: 'Ce fichier n’est pas une sauvegarde Monolith.' };
     store.flush(); fs.copyFileSync(store.file, path.join(store.dir, 'avant-import.json'));
-    store.data = store.sanitize(d); store.flush(); applySystemSettings(); pushState();
+    const { steamKey: mine } = store.data;
+    store.data = store.sanitize({ ...d, steamKey: null }); store.data.steamKey = mine; store.flush(); applySystemSettings(); pushState();
     return true;
   },
   fetchArt: () => fetchMissingArt(true),
+  async artFor(id) {
+    const g = store.data.owned.find((x) => x.id === id);
+    if (!g || g.fullArt || !store.data.settings.onlineArt) return;
+    g.fullArt = true;
+    await artOf(g);
+  },
+  async install(id) {
+    const g = store.data.owned.find((x) => x.id === id);
+    if (!g?.installUri) return { error: 'Installation impossible depuis Monolith pour ce jeu.' };
+    try { await shell.openExternal(g.installUri); return {}; } catch { return { error: 'Le launcher ne s’est pas ouvert. Vérifie qu’il est installé.' }; }
+  },
+  openSteamKeyPage: () => shell.openExternal('https://steamcommunity.com/dev/apikey'),
+  async setSteamKey(raw) {
+    const key = String(raw || '').trim();
+    if (!validKey(key)) return { error: 'Une clé Steam fait 32 caractères, avec des chiffres et des lettres de A à F.' };
+    if (!safeStorage.isEncryptionAvailable()) return { error: 'Windows ne permet pas de chiffrer la clé sur cette session. Je ne l’enregistre pas.' };
+    let games;
+    try { games = await steamOwned(webFetch, { key, steamDir: store.data.steamDir, api: STEAM_API }); } catch (e) { return { error: e.message }; }
+    store.data.steamKey = safeStorage.encryptString(key).toString('base64');
+    await refreshOwned(games); fetchMissingArt();
+    return { total: games.length };
+  },
+  async removeSteamKey() { store.data.steamKey = null; store.data.owned = store.data.owned.filter((g) => g.source !== 'steam'); await refreshOwned(); store.flush(); if (fs.existsSync(`${store.file}.bak`)) store.flush(); },
   window(action) {
     if (action === 'min') win.minimize();
     if (action === 'max') (win.isMaximized() ? win.unmaximize() : win.maximize());

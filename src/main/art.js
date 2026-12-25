@@ -66,28 +66,29 @@ async function gogImages(fetch, game, steamId) {
   return { cover: exact.cover || found.cover, hero: exact.hero || found.hero };
 }
 
-async function findArt(fetch, game, dir) {
+// coverOnly : pour les jeux non installés, la bannière n'est cherchée qu'à l'ouverture de leur fiche.
+async function findArt(fetch, game, dir, { coverOnly = false } = {}) {
   const art = { ...(game.art || {}) };
   if (game.artUrls) {
     art.cover ||= await download(fetch, game.artUrls.cover, dir);
   }
   let hit = null;
-  if (!art.cover || !art.hero || !art.logo) {
+  if (!art.cover || (!coverOnly && (!art.hero || !art.logo))) {
     hit = game.appid ? { id: game.appid } : await steamSearch(fetch, game.title);
     if (hit) {
       art.cover ||= await download(fetch, `${CDN}/${hit.id}/library_600x900.jpg`, dir);
-      art.hero ||= await download(fetch, `${CDN}/${hit.id}/library_hero.jpg`, dir);
+      if (!coverOnly) art.hero ||= await download(fetch, `${CDN}/${hit.id}/library_hero.jpg`, dir);
       art.header ||= await download(fetch, `${CDN}/${hit.id}/header.jpg`, dir) || await download(fetch, hit.tiny_image, dir);
-      art.logo ||= await download(fetch, `${CDN}/${hit.id}/logo.png`, dir);
+      if (!coverOnly) art.logo ||= await download(fetch, `${CDN}/${hit.id}/logo.png`, dir);
     }
   }
-  if (!art.cover || !art.hero) {
+  if (!art.cover || (!coverOnly && !art.hero)) {
     const gog = await gogImages(fetch, game, hit?.id);
     art.cover ||= await download(fetch, gog.cover, dir);
-    art.hero ||= await download(fetch, gog.hero, dir);
+    if (!coverOnly) art.hero ||= await download(fetch, gog.hero, dir);
   }
   // Bannière Epic en dernier recours : elle contient déjà le logo du jeu.
-  if (!art.hero && game.artUrls) { art.hero = await download(fetch, game.artUrls.hero, dir); art.titled = !!art.hero; }
+  if (!coverOnly && !art.hero && game.artUrls) { art.hero = await download(fetch, game.artUrls.hero, dir); art.titled = !!art.hero; }
   return art;
 }
 

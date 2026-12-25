@@ -111,6 +111,11 @@ h1, h2, h3 { font-family: var(--title-font), Onest, sans-serif; line-height: 1.1
 .sort { display: flex; align-items: center; background: var(--soft); border-radius: var(--r-ctl); padding-left: 16px; }
 .sort:hover { background: var(--softer); }
 .sort span { color: var(--muted); white-space: nowrap; }
+.seg small { font-size: 13px; opacity: .7; font-weight: 500; font-variant-numeric: tabular-nums; }
+.mixed .missing .art > :is(img, .slab, .framed) { filter: grayscale(.85) brightness(.62); }
+.anim .mixed .missing .art > * { transition: filter .2s; }
+.mixed .missing:is(:hover, :focus-visible, .current) .art > * { filter: none; }
+.more { margin-top: 28px; }
 .seg { display: flex; padding: 4px; gap: 2px; background: var(--soft); border-radius: var(--r-ctl); }
 .seg button { min-height: calc(var(--ctl) - 8px); padding: 0 13px; background: none; border-radius: calc(var(--r-ctl) - 4px); }
 .seg button:hover { background: var(--soft); }
@@ -244,6 +249,7 @@ dialog::backdrop { background: #0008; }
 .themes span { display: block; padding: 8px 11px; font-size: 14px; }
 .themes button[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 3px; }
 .setting { display: grid; grid-template-columns: 1fr 220px; align-items: center; gap: 18px; min-height: var(--ctl); }
+#settings .pane > * { flex-shrink: 0; }
 .setting small { display: block; color: var(--muted); font-size: 13.5px; }
 .setting > input[type=checkbox] { justify-self: end; }
 .setting input[type=color] { justify-self: end; width: 72px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; }

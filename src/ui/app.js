@@ -30,14 +30,14 @@ function icon(name) {
 const iconButton = (name, label, onclick, extra = {}) => { const { cls = '', ...rest } = extra; return h(`button.icon${cls}`, { 'aria-label': label, title: label, onclick, ...rest }, icon(name)); };
 
 let S = null; // état reçu du processus principal
-const ui = { nav: 'library', q: '', selected: new Set(), detail: null, sheet: false, tab: 'design', order: [], open: new Set(['Rangement']) };
+const ui = { nav: 'library', q: '', selected: new Set(), detail: null, sheet: false, asked: new Set(), tab: 'design', order: [], open: new Set(['Rangement']) };
 
 // ---------- Données ----------
 
 const byId = (id) => games().find((g) => g.id === id);
 let cache = null;
 function games() {
-  return (cache ??= [...S.games, ...S.manual].map((g) => {
+  return (cache ??= [...S.games, ...S.manual, ...S.owned.map((g) => ({ ...g, missing: true }))].map((g) => {
     const e = S.edits[g.id] || {}, st = S.stats[g.id] || {};
     return { ...g, ...e, ...playtime(g, e, st), live: S.running.includes(g.id), review: g.confidence === 'low' && !e.confirmed && !e.hidden };
   }));
@@ -50,7 +50,12 @@ function playtime(g, e, st) {
   return { seconds, counted, last: Math.max(st.last || 0, st.launcher?.last || 0, g.winLast || 0), timeKnown: seconds > 0 || TRACKED.includes(g.source) };
 }
 const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const visible = (g) => !g.hidden && !g.review;
+// Filtre général : tous les jeux, les installés, ou ceux qui ne le sont pas. Il s'applique à toutes les vues.
+let ignoreShow = false;
+const showing = () => (S.owned.length ? S.settings.show : 'installed');
+const shown = (g) => ignoreShow || showing() === 'all' || (showing() === 'missing') === !!g.missing;
+const withAll = (fn) => { ignoreShow = true; try { return fn(); } finally { ignoreShow = false; } };
+const visible = (g) => !g.hidden && !g.review && shown(g);
 const folderOf = (g) => (S.folders.some((f) => f.id === g.folder) ? g.folder : null);
 const subfolders = (id) => S.folders.filter((f) => (f.parent || null) === id).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 function deepGames(id) { const ids = new Set([id]); let n; do { n = ids.size; for (const f of S.folders) if (ids.has(f.parent)) ids.add(f.id); } while (ids.size > n); return games().filter((g) => visible(g) && ids.has(g.folder)); }
@@ -60,6 +65,8 @@ const VIEWS = {
   all: ['Tous les jeux', visible],
   favorites: ['Favoris', (g) => visible(g) && g.favorite],
   recent: ['Joués récemment', (g) => visible(g) && g.last],
+  most: ['Les plus joués', (g) => visible(g) && g.seconds >= 5 * 3600],
+  resume: ['À reprendre', (g) => visible(g) && g.seconds >= 3600 && g.last && Date.now() - g.last > 90 * 864e5],
   never: ['Jamais lancés', (g) => visible(g) && !g.last && !g.seconds],
   review: ['À vérifier', (g) => g.review],
   hidden: ['Masqués', (g) => g.hidden],
@@ -78,11 +85,11 @@ function currentGames() {
   const [kind, arg] = ui.nav.split(':');
   const q = plain(ui.q).split(/\s+/).filter(Boolean);
   let list;
-  if (q.length) list = games().filter((g) => !g.hidden && q.every((w) => plain(`${g.title} ${(g.tags || []).join(' ')} ${SOURCES[g.source]}`).includes(w)));
+  if (q.length) list = games().filter((g) => !g.hidden && shown(g) && q.every((w) => plain(`${g.title} ${(g.tags || []).join(' ')} ${SOURCES[g.source]}`).includes(w)));
   else if (kind === 'folder') list = games().filter((g) => visible(g) && g.folder === arg);
   else if (kind === 'source') list = games().filter((g) => visible(g) && g.source === arg);
   else list = games().filter(VIEWS[ui.nav][1]);
-  const key = ui.nav === 'recent' && !q.length ? 'last' : S.settings.sort;
+  const key = (!q.length && { recent: 'last', most: 'time' }[ui.nav]) || S.settings.sort;
   const cmp = (SORTS[key] || SORTS.title)[1];
   return list.sort((a, b) => cmp(a, b) * (key === S.settings.sort ? S.settings.sortDir : 1) || SORTS.title[1](a, b));
 }
@@ -265,6 +272,8 @@ function renderSidebar() {
     S.settings.foldersFirst && S.folders.length ? navButton('all', 'Tous les jeux', count(visible)) : null,
     navButton('favorites', 'Favoris', count(VIEWS.favorites[1])),
     navButton('recent', 'Joués récemment', count(VIEWS.recent[1])),
+    navButton('most', 'Les plus joués', count(VIEWS.most[1])),
+    navButton('resume', 'À reprendre', count(VIEWS.resume[1]), { props: { title: 'Au moins une heure de jeu, mais pas touchés depuis trois mois' } }),
     navButton('never', 'Jamais lancés', count(VIEWS.never[1])),
     review ? navButton('review', 'À vérifier', review) : null,
     hidden ? navButton('hidden', 'Masqués', hidden) : null,
@@ -276,19 +285,21 @@ function renderSidebar() {
   ].filter(Boolean));
 }
 
+// Dans une liste mélangée, on précise ce qui n'est pas installé.
+const origin = (g) => (g.missing && showing() === 'all' ? `${SOURCES[g.source]}, non installé` : SOURCES[g.source]);
 function card(g) {
   const s = S.settings;
   return h('div.card', {
     tabindex: 0, role: 'button', 'aria-label': g.title, 'data-id': g.id, 'data-key': `card-${g.id}`, draggable: true, title: g.title,
-    class: `${ui.selected.has(g.id) ? 'selected' : ''} ${ui.detail === g.id ? 'current' : ''}`,
+    class: `${ui.selected.has(g.id) ? 'selected' : ''} ${ui.detail === g.id ? 'current' : ''} ${g.missing ? 'missing' : ''}`,
     onclick: (e) => clickCard(e, g.id), ondblclick: () => launch(g.id), oncontextmenu: (e) => gameMenu(e, g),
     ondragstart: (e) => e.dataTransfer.setData('monolith', JSON.stringify({ games: ui.selected.has(g.id) ? [...ui.selected] : [g.id] })),
   },
   h('div.art', {}, picture(g), g.favorite && h('span.fav', { title: 'Favori' }, icon('heart')), g.live && h('span.live', {}, 'En cours'),
-    s.view === 'grid' && h('button.play', { tabindex: -1, 'aria-label': `Jouer à ${g.title}`, onclick: (e) => { e.stopPropagation(); launch(g.id); }, ondblclick: (e) => e.stopPropagation() }, icon('play'))),
-  s.view === 'list' ? [h('div.name', {}, g.title), h('div.sub', {}, SOURCES[g.source]), h('div.sub', {}, g.seconds ? duration(g.seconds) : lastOf(g)),
-    h('button.primary.play', { tabindex: -1, onclick: (e) => { e.stopPropagation(); launch(g.id); }, ondblclick: (e) => e.stopPropagation() }, 'Jouer')]
-    : [s.showTitles && h('div.name', {}, g.title), s.showSource && h('div.sub', {}, SOURCES[g.source])]);
+    s.view === 'grid' && h('button.play', { tabindex: -1, 'aria-label': g.missing ? `Installer ${g.title}` : `Jouer à ${g.title}`, onclick: (e) => { e.stopPropagation(); launch(g.id); }, ondblclick: (e) => e.stopPropagation() }, icon(g.missing ? 'download' : 'play'))),
+  s.view === 'list' ? [h('div.name', {}, g.title), h('div.sub', {}, origin(g)), h('div.sub', {}, g.seconds ? duration(g.seconds) : lastOf(g)),
+    h('button.primary.play', { tabindex: -1, onclick: (e) => { e.stopPropagation(); launch(g.id); }, ondblclick: (e) => e.stopPropagation() }, g.missing ? 'Installer' : 'Jouer')]
+    : [s.showTitles && h('div.name', {}, g.title), (s.showSource || (g.missing && showing() === 'all')) && h('div.sub', {}, origin(g))]);
 }
 
 function folderTile(f) {
@@ -310,7 +321,9 @@ function heading() {
   return [h('button.crumb', { onclick: () => go('library') }, 'Bibliothèque'), ...trail.flatMap((f, i) => [' / ', i === trail.length - 1 ? f.name : h('button.crumb', { onclick: () => go(`folder:${f.id}`) }, f.name)])];
 }
 
-function emptyState() {
+function emptyState(others = 0) {
+  // Rien avec ce filtre, mais il y a des jeux de l'autre côté : on propose d'y aller.
+  if (others) return h('div.empty', {}, h('h2', {}, S.settings.show === 'missing' ? 'Aucun jeu non installé ici' : 'Aucun jeu installé ici'), h('p', {}, `${others} jeu${others > 1 ? 'x' : ''} ${S.settings.show === 'missing' ? 'installé' : 'non installé'}${others > 1 ? 's' : ''} correspond${others > 1 ? 'ent' : ''}.`), h('button.primary', { onclick: () => setSetting('show', 'all') }, 'Tout afficher'));
   const scanning = S.scanning && !S.games.length;
   const [title, text] = scanning ? ['Recherche de tes jeux', 'Ils apparaissent ici dès que le scan est terminé, en général en moins d’une minute.']
     : ui.q ? ['Aucun jeu trouvé', 'Essaie un autre mot, ou ajoute le jeu à la main.']
@@ -321,16 +334,19 @@ function emptyState() {
 }
 
 function renderMain() {
-  const s = S.settings, list = currentGames();
+  const s = S.settings, list = currentGames(), every = withAll(currentGames), missing = every.filter((g) => g.missing).length;
+  const filterable = S.owned.length && !['review', 'hidden'].includes(ui.nav), others = filterable ? every.length - list.length : 0;
   ui.order = list.map((g) => g.id);
   const folderId = ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null;
   const folders = ui.q ? [] : folderId ? subfolders(folderId) : ui.nav === 'library' && s.foldersFirst ? subfolders(null) : [];
-  const last = s.showHero && !isCinema() && !ui.q && ui.nav === 'library' && games().filter((g) => visible(g) && g.last).sort((a, b) => b.last - a.last)[0];
+  const last = s.showHero && !isCinema() && !ui.q && ui.nav === 'library' && games().filter((g) => visible(g) && !g.missing && g.last).sort((a, b) => b.last - a.last)[0];
   const save = (k) => (e) => setSetting(k, e.target.value);
   $('#main').replaceChildren(...[
     last && h('section.hero', hasHero(last) || last.art?.header ? {} : { vars: slabVars(last), 'data-slab': last.id }, (hasHero(last) || last.art?.header) && picture(last, true),
       h('div', {}, !(last.art?.titled && !last.hero) && h('h1', {}, last.title), h('p', {}, `${ago(last.last)}${last.seconds ? `, ${duration(last.seconds)} de jeu` : ''}`), h('button.primary.big', { 'data-key': 'hero-play', onclick: () => launch(last.id) }, icon('play'), last.live ? 'En cours' : 'Reprendre'))),
-    h('div.bar', {}, h('h1', {}, ...heading(), h('small', {}, String(list.length))), h('div.tools', {},
+    h('div.bar', {}, h('h1', {}, ...heading(), h('small', {}, String(list.length))),
+      filterable ? h('div.seg.show', { role: 'group', 'aria-label': 'Jeux affichés' }, [['all', 'Tous', every.length], ['installed', 'Installés', every.length - missing], ['missing', 'Non installés', missing]].map(([v, n, c]) => h('button', { 'data-key': `show-${v}`, 'aria-pressed': String(s.show === v), onclick: () => { setSetting('show', v); $('#main').scrollTop = Math.min($('#main').scrollTop, $('.bar').offsetTop); } }, n, h('small', {}, String(c))))) : null,
+      h('div.tools', {},
       ui.nav === 'review' && list.length ? h('button', { onclick: () => api.edit(list.map((g) => g.id), { confirmed: true }) }, 'Tout garder') : null,
       folderId || ui.nav === 'library' ? h('button', { 'data-key': 'new-folder', onclick: () => newFolder(folderId) }, icon('folder'), folderId ? 'Nouveau sous-dossier' : 'Nouveau dossier') : null,
       list.length > 1 && h('button', { 'data-key': 'random', title: 'Choisit un jeu de cette liste au hasard', onclick: () => { const g = list[Math.floor(Math.random() * list.length)]; openDetail(g.id); $(`[data-id="${CSS.escape(g.id)}"]`)?.scrollIntoView({ block: 'center' }); } }, icon('dice'), 'Jeu au hasard'),
@@ -339,7 +355,8 @@ function renderMain() {
       h('div.seg', { role: 'group', 'aria-label': 'Affichage' }, [['grid', 'Grille'], ['list', 'Liste']].map(([v, n]) => h('button', { 'data-key': `view-${v}`, 'aria-pressed': String(s.view === v), onclick: () => setSetting('view', v) }, icon(v), n))))),
     ui.nav === 'review' && list.length ? h('p.empty-hint', { vars: { 'padding': '0 0 16px' } }, 'Ces programmes ressemblent à des jeux sans certitude. Clic droit pour les garder ou les masquer.') : null,
     folders.length && h('div.grid', {}, folders.map(folderTile)),
-    list.length ? h('div.grid', { class: s.view === 'list' ? 'list' : '' }, list.map(card)) : !folders.length && emptyState(),
+    list.length ? h('div.grid', { class: `${s.view === 'list' ? 'list' : ''} ${showing() === 'all' ? 'mixed' : ''}` }, list.map(card)) : !folders.length && emptyState(others),
+    ui.q && list.length && others ? h('button.more', { onclick: () => setSetting('show', 'all') }, `Voir aussi ${others} résultat${others > 1 ? 's' : ''} ${s.show === 'missing' ? 'parmi tes jeux installés' : 'parmi tes jeux non installés'}`) : null,
   ].filter(Boolean));
 }
 
@@ -357,7 +374,7 @@ function renderSpot() {
   box.replaceChildren(...[
     g.art?.titled && !g.hero ? title(true) : g.art?.logo && !g.hero ? [h('img', { src: fileUrl(g.art.logo), alt: '', draggable: false, onload: () => layoutSpot(), onerror: (e) => { e.target.remove(); $('#spot h1')?.classList.remove('late'); layoutSpot(); } }), title(true)] : title(),
     h('p', {}, info.join('  ·  ')),
-    h('div.row', {}, h('button.primary.big', { 'data-key': 's-play', onclick: () => launch(g.id) }, icon('play'), g.live ? 'En cours' : 'Jouer'),
+    h('div.row', {}, h('button.primary.big', { 'data-key': 's-play', onclick: () => launch(g.id) }, icon(g.missing ? 'download' : 'play'), g.live ? 'En cours' : g.missing ? 'Installer' : 'Jouer'),
       iconButton('heart', g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', () => api.edit([g.id], { favorite: g.favorite ? null : true }), { cls: '.big', 'data-key': 's-fav', 'aria-pressed': String(!!g.favorite) }),
       iconButton('sliders', ui.sheet ? 'Fermer la fiche' : 'Afficher la fiche', () => (ui.sheet ? closeSheet() : openDetail(g.id)), { cls: '.big', 'data-key': 's-set' }))].flat().filter(Boolean));
 }
@@ -366,12 +383,13 @@ function renderDetail() {
   const box = $('#detail'), g = ui.sheet && ui.detail && byId(ui.detail);
   box.hidden = !g;
   if (!g) return box.replaceChildren();
-  const base = [...S.games, ...S.manual].find((x) => x.id === g.id);
+  const base = [...S.games, ...S.manual, ...S.owned].find((x) => x.id === g.id);
+  if (g.missing && !hasHero(g) && !ui.asked.has(g.id)) { ui.asked.add(g.id); api.artFor(g.id); }
   const edit = (patch) => api.edit([g.id], patch);
   const text = (key, extra = {}) => ({ 'data-key': `d-${key}-${g.id}`, value: g[key] || '', onchange: (e) => edit({ [key]: e.target.value.trim() || null }), spellcheck: 'false', ...extra });
   const exe = g.exeOverride || g.exe;
   const exes = [...new Set([exe, base.exe, ...(g.candidates || [])].filter(Boolean))];
-  const short = (p) => (p.toLowerCase().startsWith(g.root.toLowerCase()) ? p.slice(g.root.length + 1) : p);
+  const short = (p) => (g.root && p.toLowerCase().startsWith(g.root.toLowerCase()) ? p.slice(g.root.length + 1) : p);
   const section = (name, ...kids) => h('details', { open: ui.open.has(name), ontoggle: (e) => (e.target.open ? ui.open.add(name) : ui.open.delete(name)) }, h('summary', {}, name), h('div', {}, ...kids.filter(Boolean)));
   const image = (key, label) => h('div.row', {}, h('button', { onclick: async () => { const p = await api.pickImage(); if (p) edit({ [key]: p }); } }, label), g[key] && h('button.quiet', { onclick: () => edit({ [key]: null }) }, 'Rétablir'));
   box.replaceChildren(
@@ -379,8 +397,9 @@ function renderDetail() {
     h('div.body', {},
       h('div', {}, h('h1', {}, g.title), h('p.meta', {}, [SOURCES[g.source], ...(g.tags || [])].join(', '))),
       g.review && h('div.row', {}, h('button', { onclick: () => edit({ confirmed: true }) }, 'C’est un jeu'), h('button', { onclick: () => edit({ hidden: true }) }, 'Ce n’est pas un jeu')),
-      h('div.row', {}, g.live ? h('button.primary.big', { 'data-key': 'd-stop', title: 'Arrête le compteur sans fermer le jeu', onclick: () => api.stopTracking(g.id) }, 'En cours : arrêter le compteur') : h('button.primary.big', { 'data-key': 'd-play', onclick: () => launch(g.id) }, icon('play'), 'Jouer'),
+      h('div.row', {}, g.live ? h('button.primary.big', { 'data-key': 'd-stop', title: 'Arrête le compteur sans fermer le jeu', onclick: () => api.stopTracking(g.id) }, 'En cours : arrêter le compteur') : h('button.primary.big', { 'data-key': 'd-play', onclick: () => launch(g.id) }, icon(g.missing ? 'download' : 'play'), g.missing ? 'Installer' : 'Jouer'),
         iconButton('heart', g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', () => edit({ favorite: g.favorite ? null : true }), { cls: '.big', 'data-key': 'd-fav', 'aria-pressed': String(!!g.favorite) })),
+      g.missing && h('p.note', {}, `Pas installé. ${SOURCES[g.source]} s’occupe de l’installation, puis le jeu rejoint tes jeux installés au scan suivant.`),
       g.note && h('p.note', {}, g.note),
       h('dl', {}, h('div', {}, h('dt', {}, 'Temps de jeu'), h('dd', {}, timeOf(g)), !TRACKED.includes(g.source) && h('button.fix', { 'data-key': 'd-time', onclick: () => fixTime(g) }, g.extraHours ? 'Modifier' : 'Corriger')), h('div', {}, h('dt', {}, 'Dernière partie'), h('dd', {}, lastOf(g)))),
       !(hasCover(g) && hasHero(g)) && h('div.colorpick', {}, h('span', {}, hasCover(g) ? 'Couleur de fond, sans bannière' : 'Couleur, sans jaquette'),
@@ -392,7 +411,7 @@ function renderDetail() {
         field('Dossier', h('select', { 'data-key': 'd-folder', onchange: (e) => edit({ folder: e.target.value || null }) }, folderOptions(g.folder))),
         field('Tags, séparés par des virgules', h('input', text('tags', { value: (g.tags || []).join(', '), onchange: (e) => { const t = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); edit({ tags: t.length ? t : null }); } }))),
         field('Notes', h('textarea', text('notes')))),
-      section('Lancement',
+      !g.missing && section('Lancement',
         hasLauncher(g) && field('Méthode', h('select', { 'data-key': 'd-mode', onchange: (e) => edit({ launchMode: e.target.value || null }) }, [['', 'Automatique (recommandé)'], ['direct', 'Toujours directement'], ['launcher', `Toujours avec ${SOURCES[g.source]}`]].map(([v, n]) => h('option', { value: v, selected: (g.launchMode || '') === v }, n)))),
         hasLauncher(g) && h('p.path', {}, `Automatique : passe discrètement par ${SOURCES[g.source]} si le jeu en a besoin pour te connecter.`),
         exes.length ? field('Exécutable', h('select', { 'data-key': 'd-exe', onchange: (e) => edit({ exeOverride: e.target.value === base.exe ? null : e.target.value }) }, exes.map((p) => h('option', { value: p, selected: p === exe }, short(p))))) : null,
@@ -401,7 +420,7 @@ function renderDetail() {
         h('label.check', {}, h('input', { type: 'checkbox', 'data-key': 'd-admin', checked: !!g.admin, onchange: (e) => edit({ admin: e.target.checked || null }) }), 'Lancer en administrateur'),
         h('p.path', {}, exe || g.root)),
       section('Images', image('cover', 'Changer la jaquette'), image('hero', 'Changer la bannière')),
-      h('div.row', {}, h('button.quiet', { onclick: () => api.openFolder(g.id) }, 'Ouvrir l’emplacement'),
+      h('div.row', {}, !g.missing && h('button.quiet', { onclick: () => api.openFolder(g.id) }, 'Ouvrir l’emplacement'),
         h('button.quiet', { onclick: () => edit({ hidden: g.hidden ? null : true }) }, g.hidden ? 'Réafficher' : 'Masquer'),
         g.source === 'manual' && h('button.quiet', { onclick: () => removeManual(g) }, 'Retirer'))));
 }
@@ -438,6 +457,12 @@ const hasLauncher = (g) => !!(g.uri || g.bnet);
 async function launch(id, mode) {
   clearTimeout(clickTimer);
   const g = byId(id);
+  if (g.missing) {
+    toast(`${SOURCES[g.source]} ouvre l’installation de ${g.title}.`);
+    const r = await api.install(id);
+    if (r?.error) toast(r.error);
+    return;
+  }
   if (g.live) return toast(`${g.title} est déjà en cours.`);
   toast(`Lancement de ${g.title}`);
   const r = await api.launch(id, mode);
@@ -490,11 +515,11 @@ function moveMenu(e, ids) {
 function gameMenu(e, g) {
   const ids = ui.selected.has(g.id) ? [...ui.selected] : [g.id], edit = (p) => { api.edit(ids, p); ui.selected.clear(); };
   menu(e, [
-    ['Jouer', () => launch(g.id)], hasLauncher(g) ? [`Lancer avec ${SOURCES[g.source]}`, () => launch(g.id, 'launcher')] : false, null,
+    [g.missing ? `Installer avec ${SOURCES[g.source]}` : 'Jouer', () => launch(g.id)], hasLauncher(g) ? [`Lancer avec ${SOURCES[g.source]}`, () => launch(g.id, 'launcher')] : false, null,
     g.review ? ['C’est un jeu : garder', () => edit({ confirmed: true })] : false,
     [g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', () => edit({ favorite: g.favorite ? null : true })],
     ['Déplacer vers un dossier…', () => moveMenu(e, ids)], ['Personnaliser ce jeu', () => openDetail(g.id)], null,
-    ['Ouvrir l’emplacement', () => api.openFolder(g.id)], [g.hidden ? 'Réafficher' : 'Masquer', () => edit({ hidden: g.hidden ? null : true })],
+    g.missing ? false : ['Ouvrir l’emplacement', () => api.openFolder(g.id)], [g.hidden ? 'Réafficher' : 'Masquer', () => edit({ hidden: g.hidden ? null : true })],
     g.source === 'manual' ? ['Retirer de Monolith', () => removeManual(g)] : false]);
 }
 function folderMenu(e, f) {
@@ -597,6 +622,20 @@ const TABS = {
     choice('onLaunch', 'Au lancement d’un jeu', { minimize: 'Réduire Monolith', tray: 'Cacher près de l’horloge', none: 'Ne rien faire' }), toggle('restoreAfter', 'Revenir quand le jeu se ferme'),
     toggle('closeToTray', 'Rester actif après fermeture', 'Monolith reste près de l’horloge Windows.'), toggle('autostart', 'Démarrer avec Windows'),
     row('Raccourci global', h('input', { value: S.settings.shortcut, placeholder: 'Clique, puis tape', readonly: true, onkeydown: shortcutKey }), 'Affiche Monolith depuis n’importe où. Suppr pour effacer.')]],
+  accounts: ['Mes jeux', () => {
+    const n = (k) => S.ownedInfo[k], state = (k, empty) => (n(k)?.error ? n(k).error : n(k)?.total ? `${n(k).total} jeu${n(k).total > 1 ? 'x' : ''} dans ta bibliothèque` : empty);
+    const input = h('input', { type: 'password', placeholder: 'Colle ta clé ici', 'aria-label': 'Clé Steam', autocomplete: 'off', spellcheck: 'false' });
+    const save = async (e) => { e.preventDefault(); const b = $('#steam-form .primary'); b.disabled = true; b.textContent = 'Vérification…'; const r = await api.setSteamKey(input.value); if (r.error) { b.disabled = false; b.textContent = 'Enregistrer'; return toast(r.error); } toast(`${r.total} jeux Steam trouvés.`); setTimeout(drawSettings, 120); };
+    return [
+      toggle('ownedGames', 'Afficher mes jeux non installés', 'Tes jeux achetés, même jamais installés. Aucun mot de passe n’est demandé.'),
+      h('h2', {}, 'Epic Games'), h('p.path', {}, state('epic', 'Aucune bibliothèque trouvée. Ouvre Epic une fois, puis relance un scan.')),
+      h('h2', {}, 'GOG'), h('p.path', {}, state('gog', 'Aucune bibliothèque trouvée. Ouvre GOG Galaxy une fois, puis relance un scan.')),
+      h('h2', {}, 'Steam'),
+      S.hasSteamKey ? h('p.path', {}, state('steam', 'Clé enregistrée. La liste arrive au prochain scan.')) : h('p.path', {}, 'Steam demande une clé gratuite pour donner ta liste. Ouvre la page, écris « monolith » comme nom de domaine, puis copie la clé obtenue.'),
+      S.hasSteamKey ? h('div.row', {}, h('button', { onclick: async () => { if (await ask({ title: 'Retirer la clé Steam ?', text: 'Tes jeux Steam non installés disparaissent de Monolith. Pour annuler la clé elle-même, passe par la page Steam.', ok: 'Retirer' })) { await api.removeSteamKey(); setTimeout(drawSettings, 120); } } }, 'Retirer la clé'), h('button.quiet', { onclick: () => api.openSteamKeyPage() }, 'Page Steam'))
+        : h('form', { id: 'steam-form', class: 'paths', onsubmit: save }, h('button', { type: 'button', onclick: () => api.openSteamKeyPage() }, 'Ouvrir la page Steam'), input, h('button.primary', {}, 'Enregistrer')),
+      h('p.path', {}, 'La clé reste sur ce PC, chiffrée par Windows. Elle ne sert qu’à lire ta liste de jeux et n’est jamais incluse dans une sauvegarde exportée.')];
+  }],
   scan: ['Scan', () => [
     h('p.path', {}, S.lastScan ? `Dernier scan : ${new Date(S.lastScan).toLocaleString('fr-FR')}` : 'Aucun scan pour l’instant.'),
     toggle('scanOnStart', 'Scanner au démarrage'), toggle('removable', 'Inclure les clés et disques amovibles'), toggle('onlineArt', 'Chercher les jaquettes en ligne', 'Envoie le titre des jeux sans image à Steam, Epic ou GOG.'),
@@ -699,7 +738,7 @@ let found = 0;
 const scanText = (t) => { $('#scanbar').hidden = !t; if (t) $('#scanbar span').textContent = t; };
 api.on((e) => {
   if (e.type === 'state') { const local = { ...pending }; S = e.state; cache = null; Object.assign(S.settings, local); applySettings(); render(); }
-  if (e.type === 'art') { const g = [...S.games, ...S.manual].find((x) => x.id === e.id); if (g) { g.art = e.art; render(); } }
+  if (e.type === 'art') { const g = [...S.games, ...S.manual, ...S.owned].find((x) => x.id === e.id); if (g) { g.art = e.art; render(); } }
   if (e.type === 'scan-start') { found = 0; S.scanning = true; scanText('Lecture des lanceurs installés…'); render(); }
   if (e.type === 'game') { found++; scanText(`${found} jeux trouvés. Dernier : ${e.game.title}`); }
   if (e.type === 'progress') scanText(`${found} jeux trouvés. ${e.count.toLocaleString('fr-FR')} dossiers parcourus : ${e.dir}`);

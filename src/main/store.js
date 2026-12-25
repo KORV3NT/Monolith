@@ -11,9 +11,9 @@ const DEFAULT_SETTINGS = {
   background: null, bgBlur: 0, bgDim: 0, gameBackdrop: true, animations: true, customCss: '',
   sort: 'title', sortDir: 1,
   onLaunch: 'minimize', restoreAfter: true, closeToTray: false, autostart: false, startFullscreen: false, shortcut: '',
-  onlineArt: true, scanOnStart: true, removable: false, scanPaths: [], excluded: [],
+  onlineArt: true, scanOnStart: true, ownedGames: true, show: 'installed', removable: false, scanPaths: [], excluded: [],
 };
-const EMPTY = { version: 1, settings: {}, games: [], manual: [], edits: {}, folders: [], stats: {}, epicSessions: {}, rockstarSessions: {}, steamDir: null, lastScan: null };
+const EMPTY = { version: 1, settings: {}, games: [], manual: [], edits: {}, folders: [], stats: {}, epicSessions: {}, rockstarSessions: {}, owned: [], ownedInfo: {}, steamKey: null, steamDir: null, lastScan: null };
 
 class Store {
   constructor(dir) {
@@ -38,7 +38,7 @@ class Store {
     return {
       ...structuredClone(EMPTY), lastScan: d.lastScan || null,
       settings: { ...structuredClone(DEFAULT_SETTINGS), ...obj(d.settings) },
-      games: arr(d.games), manual: arr(d.manual), folders: arr(d.folders), edits: obj(d.edits), stats: obj(d.stats), epicSessions: obj(d.epicSessions), rockstarSessions: obj(d.rockstarSessions), steamDir: d.steamDir || null,
+      games: arr(d.games), manual: arr(d.manual), owned: arr(d.owned), ownedInfo: obj(d.ownedInfo), steamKey: typeof d.steamKey === 'string' ? d.steamKey : null, folders: arr(d.folders), edits: obj(d.edits), stats: obj(d.stats), epicSessions: obj(d.epicSessions), rockstarSessions: obj(d.rockstarSessions), steamDir: d.steamDir || null,
     };
   }
 
@@ -53,7 +53,7 @@ class Store {
   }
 
   game(id) {
-    const base = this.data.games.find((g) => g.id === id) || this.data.manual.find((g) => g.id === id);
+    const base = this.data.games.find((g) => g.id === id) || this.data.manual.find((g) => g.id === id) || this.data.owned.find((g) => g.id === id);
     return base ? { ...base, ...(this.data.edits[id] || {}) } : null;
   }
 
