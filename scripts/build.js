@@ -8,7 +8,7 @@ async function main() {
   const [out] = await packager({
     dir: root, out: path.join(root, 'dist'), name: 'Monolith', platform: 'win32', arch: 'x64', overwrite: true, asar: true, prune: true,
     icon: path.join(root, 'src', 'ui', 'icon.ico'),
-    ignore: [/^\/(dist|test|scripts|\.git)($|\/)/, /^\/README\.md$/],
+    ignore: [/^\/(dist|test|scripts|docs|\.git)($|\/)/, /^\/README\.md$/],
     win32metadata: { FileDescription: 'Monolith', ProductName: 'Monolith', CompanyName: 'Monolith' },
   });
   console.log(out);

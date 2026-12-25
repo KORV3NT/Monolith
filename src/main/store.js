@@ -5,10 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DEFAULT_SETTINGS = {
-  theme: 'basalte', colors: {}, titleFont: 'Bahnschrift', bodyFont: 'Segoe UI', uiScale: 100,
-  view: 'grid', ratio: 'portrait', cardWidth: 172, gap: 18, radius: 3, showTitles: true, showSource: true, hover: 'lift',
+  design: 'cinema', theme: 'nuit', colors: {}, titleFont: 'Unbounded', bodyFont: 'Onest', uiScale: 100,
+  view: 'grid', ratio: 'portrait', cardWidth: 170, gap: 18, radius: 14, showTitles: true, showSource: true, hover: 'lift',
   sidebar: 'left', showHero: true, showClock: false, foldersFirst: true,
-  background: null, bgBlur: 0, bgDim: 60, gameBackdrop: true, animations: true, customCss: '',
+  background: null, bgBlur: 0, bgDim: 0, gameBackdrop: true, animations: true, customCss: '',
   sort: 'title', sortDir: 1,
   onLaunch: 'minimize', restoreAfter: true, closeToTray: false, autostart: false, startFullscreen: false, shortcut: '',
   onlineArt: true, scanOnStart: true, removable: false, scanPaths: [], excluded: [],
@@ -32,6 +32,8 @@ class Store {
 
   sanitize(d) {
     const arr = (x) => (Array.isArray(x) ? x : []);
+    // Réglages d'avant les nouveaux designs : l'ancienne apparence est abandonnée, le reste est gardé.
+    if (d.settings && !d.settings.design) for (const k of ['theme', 'colors', 'titleFont', 'bodyFont', 'cardWidth', 'gap', 'radius', 'bgBlur', 'bgDim']) delete d.settings[k];
     const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
     return {
       ...structuredClone(EMPTY), lastScan: d.lastScan || null,

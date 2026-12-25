@@ -11,12 +11,12 @@
 <div id="backdrop" aria-hidden="true"></div>
 <header id="titlebar">
   <div class="brand"><svg viewBox="0 0 44 86" aria-hidden="true"><path d="M0 6 28 0v86L0 80z" fill="currentColor"/><path d="M28 0l14 8v70l-14 8z" fill="var(--accent)"/></svg><span>Monolith</span></div>
-  <input id="search" type="search" placeholder="Chercher un jeu, un tag…  (Ctrl+F)" aria-label="Chercher un jeu" spellcheck="false">
+  <div class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg><input id="search" type="search" placeholder="Chercher un jeu ou un tag" aria-label="Chercher un jeu" title="Ctrl+F" spellcheck="false"></div>
   <div class="actions">
     <time id="clock" hidden></time>
-    <button id="btn-add">Ajouter</button>
-    <button id="btn-scan">Scanner</button>
-    <button id="btn-settings">Personnaliser</button>
+    <button id="btn-add" data-icon="plus" title="Ajouter"></button>
+    <button id="btn-scan" data-icon="refresh" title="Scanner"></button>
+    <button id="btn-settings" data-icon="sliders" title="Personnaliser"></button>
   </div>
   <div class="win">
     <button data-win="min" aria-label="Réduire"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
@@ -26,6 +26,7 @@
 </header>
 <div id="scanbar" hidden role="status"><span></span><button id="scan-cancel">Arrêter</button></div>
 <div id="layout">
+  <section id="spot" aria-label="Jeu choisi"></section>
   <nav id="sidebar" aria-label="Bibliothèque"></nav>
   <main id="main" tabindex="-1"></main>
   <aside id="detail" hidden aria-label="Fiche du jeu"></aside>

@@ -32,16 +32,18 @@ async function findArt(fetch, game, dir) {
   const art = { ...(game.art || {}) };
   if (game.artUrls) {
     art.cover ||= await download(fetch, game.artUrls.cover, dir);
-    art.hero ||= await download(fetch, game.artUrls.hero, dir);
   }
-  if (!art.cover || !art.hero) {
+  if (!art.cover || !art.hero || !art.logo) {
     const hit = game.appid ? { id: game.appid } : await steamSearch(fetch, game.title);
     if (hit) {
       art.cover ||= await download(fetch, `${CDN}/${hit.id}/library_600x900.jpg`, dir);
       art.hero ||= await download(fetch, `${CDN}/${hit.id}/library_hero.jpg`, dir);
       art.header ||= await download(fetch, `${CDN}/${hit.id}/header.jpg`, dir) || await download(fetch, hit.tiny_image, dir);
+      art.logo ||= await download(fetch, `${CDN}/${hit.id}/logo.png`, dir);
     }
   }
+  // Bannière Epic en dernier recours : elle contient déjà le logo du jeu.
+  if (!art.hero && game.artUrls) { art.hero = await download(fetch, game.artUrls.hero, dir); art.titled = !!art.hero; }
   return art;
 }
 

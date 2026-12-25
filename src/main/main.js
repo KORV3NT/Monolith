@@ -72,7 +72,12 @@ function startScan() {
   scanWorker.on('message', (m) => {
     if (m.type === 'done') {
       const { games, drives, cancelled } = m.result;
-      for (const g of games) g.art = mergeArt(old.get(g.id)?.art, g.art);
+      for (const g of games) {
+        const before = old.get(g.id);
+        g.artTried = before?.artTried; g.artVersion = before?.artVersion;
+        g.art = mergeArt(before?.art, g.art);
+        if (g.source === 'epic' && g.artVersion !== ART_VERSION) delete g.art.hero; // ancienne bannière avec logo incrusté
+      }
       const found = new Set(games.map((g) => g.id));
       const present = new Set(drives.map((d) => d.id.toLowerCase()));
       // Scan interrompu ou disque débranché : on garde les jeux déjà connus.
@@ -98,10 +103,13 @@ function startScan() {
   send({ type: 'scan-start' });
 }
 
+const ART_VERSION = 2; // à augmenter pour relancer la recherche d'images de tous les jeux
+
 function mergeArt(previous = {}, fresh = {}) {
   const out = { ...previous };
   for (const [k, v] of Object.entries(fresh || {})) if (v) out[k] = v;
-  for (const k of Object.keys(out)) if (!out[k] || !fs.existsSync(out[k])) delete out[k];
+  for (const k of Object.keys(out)) if (k !== 'titled' && (!out[k] || !fs.existsSync(out[k]))) delete out[k];
+  if (!out.hero) delete out.titled;
   return out;
 }
 
@@ -111,14 +119,14 @@ async function fetchMissingArt(force = false) {
   try {
     const dir = path.join(store.dir, 'images');
     const week = 7 * 864e5;
-    const todo = [...store.data.games, ...store.data.manual].filter((g) => g.kind !== 'tool' && (!g.art?.cover || !g.art?.hero) && (force || !g.artTried || Date.now() - g.artTried > week));
+    const todo = [...store.data.games, ...store.data.manual].filter((g) => g.kind !== 'tool' && (!g.art?.cover || !g.art?.hero || !g.art?.logo) && (force || !g.artTried || g.artVersion !== ART_VERSION || Date.now() - g.artTried > week));
     for (const g of todo) {
       const title = store.data.edits[g.id]?.title || g.title;
       const art = await findArt((u, o) => net.fetch(u, { ...o, credentials: 'omit' }), { ...g, title }, dir).catch(() => null);
       const live = store.data.games.find((x) => x.id === g.id) || store.data.manual.find((x) => x.id === g.id);
       if (!live) continue;
       if (art) live.art = art;
-      live.artTried = Date.now();
+      live.artTried = Date.now(); live.artVersion = ART_VERSION;
       store.save();
       send({ type: 'art', id: g.id, art: live.art });
     }
