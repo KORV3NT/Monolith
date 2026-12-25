@@ -1,0 +1,248 @@
+'use strict';
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, net } = require('electron');
+const { Worker } = require('node:worker_threads');
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const { Store } = require('./store');
+const { Launcher } = require('./launcher');
+const { findArt } = require('./art');
+const { prettyTitle, idFor } = require('./scanner');
+const { pickExe } = require('./exe-picker');
+
+// Dossier de données séparé pour les essais.
+if (process.env.MONOLITH_DATA) app.setPath('userData', process.env.MONOLITH_DATA);
+
+let win, store, launcher, tray, scanWorker, artBusy = false, quitting = false;
+const ICON = path.join(__dirname, '..', 'ui', 'icon.png');
+const send = (e) => { if (win && !win.isDestroyed()) win.webContents.send('event', e); };
+const state = () => ({ ...store.data, running: [...launcher.sessions.keys()], scanning: !!scanWorker, version: app.getVersion() });
+const pushState = () => send({ type: 'state', state: state() });
+
+function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+
+function createWindow() {
+  const s = store.data.settings;
+  win = new BrowserWindow({
+    width: 1360, height: 860, minWidth: 820, minHeight: 560, frame: false, backgroundColor: '#1b1e20', icon: ICON, show: false, fullscreen: !!s.startFullscreen,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  win.removeMenu();
+  win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'));
+  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.on('before-input-event', (_e, i) => {
+    if (i.type === 'keyDown' && i.key === 'F11') win.setFullScreen(!win.isFullScreen());
+    if (i.type === 'keyDown' && i.key === 'F12' && !app.isPackaged) win.webContents.toggleDevTools();
+  });
+  win.on('close', (e) => { if (!quitting && store.data.settings.closeToTray) { e.preventDefault(); win.hide(); } });
+}
+
+function applySystemSettings() {
+  const s = store.data.settings;
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!s.autostart, args: ['--hidden'] });
+  globalShortcut.unregisterAll();
+  let ok = true;
+  if (s.shortcut) { try { ok = globalShortcut.register(s.shortcut, () => (win.isVisible() && win.isFocused() ? win.minimize() : show())); } catch { ok = false; } }
+  return ok;
+}
+
+// ---------- Scan ----------
+
+function startScan() {
+  if (scanWorker) return;
+  const s = store.data.settings;
+  scanWorker = new Worker(path.join(__dirname, 'scanner.js'), { workerData: { monolithScan: true, options: { removable: s.removable, paths: s.scanPaths, excluded: s.excluded } } });
+  const old = new Map(store.data.games.map((g) => [g.id, g]));
+  const finish = (e) => { if (!scanWorker) return; scanWorker = null; send(e); pushState(); };
+  scanWorker.on('message', (m) => {
+    if (m.type === 'done') {
+      const { games, drives, cancelled } = m.result;
+      for (const g of games) g.art = mergeArt(old.get(g.id)?.art, g.art);
+      const found = new Set(games.map((g) => g.id));
+      const present = new Set(drives.map((d) => d.id.toLowerCase()));
+      // Scan interrompu ou disque débranché : on garde les jeux déjà connus.
+      const kept = [...old.values()].filter((g) => !found.has(g.id) && (cancelled || !present.has(String(g.root).slice(0, 2).toLowerCase())));
+      const added = games.filter((g) => !old.has(g.id));
+      const now = Date.now();
+      for (const g of games) g.addedAt = old.get(g.id)?.addedAt || now;
+      store.data.games = [...games, ...kept];
+      store.data.lastScan = now;
+      store.save();
+      finish({ type: 'scan-done', total: games.length, added: added.length, first: old.size === 0, ms: m.result.ms, errors: m.result.errors, cancelled });
+      fetchMissingArt();
+    } else if (m.type === 'error') finish({ type: 'scan-error', message: m.message });
+    else send(m);
+  });
+  scanWorker.on('error', (e) => finish({ type: 'scan-error', message: e.message }));
+  send({ type: 'scan-start' });
+}
+
+function mergeArt(previous = {}, fresh = {}) {
+  const out = { ...previous };
+  for (const [k, v] of Object.entries(fresh || {})) if (v) out[k] = v;
+  for (const k of Object.keys(out)) if (!out[k] || !fs.existsSync(out[k])) delete out[k];
+  return out;
+}
+
+async function fetchMissingArt(force = false) {
+  if (artBusy || !store.data.settings.onlineArt) return;
+  artBusy = true;
+  try {
+    const dir = path.join(store.dir, 'images');
+    const week = 7 * 864e5;
+    const todo = [...store.data.games, ...store.data.manual].filter((g) => g.kind !== 'tool' && (!g.art?.cover || !g.art?.hero) && (force || !g.artTried || Date.now() - g.artTried > week));
+    for (const g of todo) {
+      const title = store.data.edits[g.id]?.title || g.title;
+      const art = await findArt((u, o) => net.fetch(u, { ...o, credentials: 'omit' }), { ...g, title }, dir).catch(() => null);
+      const live = store.data.games.find((x) => x.id === g.id) || store.data.manual.find((x) => x.id === g.id);
+      if (!live) continue;
+      if (art) live.art = art;
+      live.artTried = Date.now();
+      store.save();
+      send({ type: 'art', id: g.id, art: live.art });
+    }
+  } finally { artBusy = false; }
+}
+
+// ---------- Ajout manuel ----------
+
+async function addPath(p) {
+  let exe = path.normalize(p);
+  let args = '', cwd = null;
+  let title = path.basename(exe, path.extname(exe));
+  if (/\.lnk$/i.test(exe)) {
+    const l = shell.readShortcutLink(exe);
+    exe = l.target; args = l.args || ''; cwd = l.cwd || null;
+  }
+  const stat = await fsp.stat(exe).catch(() => null);
+  if (!stat) return null;
+  let root = path.dirname(exe), candidates = [exe], procNames = [];
+  if (stat.isDirectory()) {
+    root = exe; title = path.basename(root);
+    const r = await pickExe(root, [title]);
+    if (!r.exe) return null;
+    ({ exe, candidates, procNames } = r);
+  } else if (!/\.(exe|bat|cmd)$/i.test(exe)) return null;
+  const known = [...store.data.games, ...store.data.manual].find((g) => (g.exe || '').toLowerCase() === exe.toLowerCase() && !args);
+  if (known) { store.edit([known.id], { hidden: null, confirmed: true }); return known.id; }
+  const game = { id: idFor('manual', `${exe}|${args}`), source: 'manual', kind: 'game', confidence: 'high', title: prettyTitle(title, true), root, exe, args, cwd, candidates, procNames, uri: null, art: {}, addedAt: Date.now() };
+  if (!store.data.manual.some((g) => g.id === game.id)) store.data.manual.push(game);
+  return game.id;
+}
+
+async function addPaths(paths, folder = null) {
+  const ids = [];
+  for (const p of paths) { const id = await addPath(p).catch(() => null); if (id) ids.push(id); }
+  if (folder) store.edit(ids, { folder });
+  store.save(); pushState(); fetchMissingArt();
+  return { ids, rejected: paths.length - ids.length };
+}
+
+// ---------- Communication avec l'interface ----------
+
+const EDITABLE = ['title', 'folder', 'favorite', 'hidden', 'confirmed', 'exeOverride', 'args', 'cwd', 'admin', 'launchMode', 'cover', 'hero', 'notes', 'tags', 'color', 'rating'];
+const pick = async (options) => { const r = await dialog.showOpenDialog(win, options); return r.canceled ? [] : r.filePaths; };
+
+const handlers = {
+  state,
+  scan: () => startScan(),
+  cancelScan: () => scanWorker?.postMessage('cancel'),
+  async launch(id, mode) {
+    const g = store.game(id);
+    if (!g) return { error: 'Jeu introuvable.' };
+    try { await launcher.launch(g, mode); } catch (e) { return { error: e.message }; }
+    const st = (store.data.stats[id] ||= { seconds: 0, launches: 0, last: null });
+    st.launches++; st.last = Date.now();
+    store.save(); pushState();
+    const how = store.data.settings.onLaunch;
+    if (how === 'minimize') win.minimize(); else if (how === 'tray') win.hide();
+    return {};
+  },
+  stopTracking: (id) => launcher.sessions.get(id)?.stop(),
+  saveSettings(patch) {
+    Object.assign(store.data.settings, patch); store.save();
+    const system = ['autostart', 'shortcut'].some((k) => k in patch);
+    if (patch.onlineArt) fetchMissingArt();
+    return system ? applySystemSettings() : true;
+  },
+  edit(ids, patch) {
+    store.edit(ids, Object.fromEntries(Object.entries(patch).filter(([k]) => EDITABLE.includes(k))));
+    pushState();
+  },
+  saveFolder(f) { const r = store.saveFolder(f); pushState(); return r; },
+  deleteFolder(id) { store.deleteFolder(id); pushState(); },
+  async addGames(kind, folder) {
+    const paths = await pick(kind === 'folder'
+      ? { title: 'Choisir le dossier du jeu', properties: ['openDirectory', 'multiSelections'] }
+      : { title: 'Choisir un ou plusieurs jeux', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Jeux et raccourcis', extensions: ['exe', 'lnk', 'bat', 'cmd'] }] });
+    return paths.length ? addPaths(paths, folder) : null;
+  },
+  addPaths,
+  removeManual(id) { store.data.manual = store.data.manual.filter((g) => g.id !== id); delete store.data.edits[id]; store.save(); pushState(); },
+  async pickExe(id) { return (await pick({ title: 'Choisir l’exécutable', defaultPath: store.game(id)?.root, properties: ['openFile'], filters: [{ name: 'Exécutables', extensions: ['exe', 'bat', 'cmd'] }] }))[0] || null; },
+  async pickImage() {
+    const [src] = await pick({ title: 'Choisir une image', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'] }] });
+    if (!src) return null;
+    const dest = path.join(store.dir, 'images', `perso-${Date.now().toString(36)}${path.extname(src).toLowerCase()}`);
+    await fsp.copyFile(src, dest); // copie : l'original peut être déplacé sans risque
+    return dest;
+  },
+  async pickFolder() { return (await pick({ properties: ['openDirectory'] }))[0] || null; },
+  openFolder(id) { const g = store.game(id); if (g?.root) shell.openPath(g.root); },
+  async exportData() {
+    const r = await dialog.showSaveDialog(win, { defaultPath: 'monolith-sauvegarde.json', filters: [{ name: 'Sauvegarde Monolith', extensions: ['json'] }] });
+    if (r.canceled) return false;
+    await fsp.writeFile(r.filePath, JSON.stringify(store.data, null, 1));
+    return true;
+  },
+  async importData() {
+    const [f] = await pick({ properties: ['openFile'], filters: [{ name: 'Sauvegarde Monolith', extensions: ['json'] }] });
+    if (!f) return false;
+    const d = JSON.parse(await fsp.readFile(f, 'utf8').catch(() => 'null') || 'null');
+    if (!d?.settings || !Array.isArray(d.games)) return { error: 'Ce fichier n’est pas une sauvegarde Monolith.' };
+    store.flush(); fs.copyFileSync(store.file, path.join(store.dir, 'avant-import.json'));
+    store.data = store.sanitize(d); store.flush(); applySystemSettings(); pushState();
+    return true;
+  },
+  fetchArt: () => fetchMissingArt(true),
+  window(action) {
+    if (action === 'min') win.minimize();
+    if (action === 'max') (win.isMaximized() ? win.unmaximize() : win.maximize());
+    if (action === 'full') win.setFullScreen(!win.isFullScreen());
+    if (action === 'close') win.close();
+  },
+};
+
+// ---------- Démarrage ----------
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', show);
+  app.whenReady().then(() => {
+    app.setAppUserModelId('monolith.launcher');
+    store = new Store(app.getPath('userData'));
+    launcher = new Launcher({
+      openExternal: (u) => shell.openExternal(u),
+      onEvent(e) {
+        if (e.type === 'ended') {
+          const st = (store.data.stats[e.id] ||= { seconds: 0, launches: 0, last: null });
+          st.seconds += e.seconds; store.save();
+          if (store.data.settings.restoreAfter || e.failed) show();
+        }
+        send(e); pushState();
+      },
+    });
+    for (const [name, fn] of Object.entries(handlers)) ipcMain.handle(name, (_e, ...a) => fn(...a));
+    createWindow();
+    applySystemSettings();
+    tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
+    tray.setToolTip('Monolith');
+    tray.on('click', show);
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Ouvrir Monolith', click: show }, { type: 'separator' }, { label: 'Quitter', click: () => { quitting = true; app.quit(); } }]));
+    win.webContents.once('did-finish-load', () => { if (store.data.settings.scanOnStart || !store.data.lastScan) startScan(); });
+  });
+  app.on('before-quit', () => { quitting = true; launcher?.stopAll(); store?.flush(); });
+  app.on('window-all-closed', () => app.quit());
+}

@@ -1,0 +1,89 @@
+'use strict';
+// Données de l'utilisateur, dans un seul fichier JSON écrit de façon atomique.
+// `games` = résultat du scan (remplaçable) ; `edits` = choix de l'utilisateur (jamais écrasés par un scan).
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DEFAULT_SETTINGS = {
+  theme: 'basalte', colors: {}, titleFont: 'Bahnschrift', bodyFont: 'Segoe UI', uiScale: 100,
+  view: 'grid', ratio: 'portrait', cardWidth: 172, gap: 18, radius: 3, showTitles: true, showSource: true, hover: 'lift',
+  sidebar: 'left', showHero: true, showClock: false, foldersFirst: true,
+  background: null, bgBlur: 0, bgDim: 60, gameBackdrop: true, animations: true, customCss: '',
+  sort: 'title', sortDir: 1,
+  onLaunch: 'minimize', restoreAfter: true, closeToTray: false, autostart: false, startFullscreen: false, shortcut: '',
+  onlineArt: true, scanOnStart: true, removable: false, scanPaths: [], excluded: [],
+};
+const EMPTY = { version: 1, settings: {}, games: [], manual: [], edits: {}, folders: [], stats: {}, lastScan: null };
+
+class Store {
+  constructor(dir) {
+    this.dir = dir;
+    this.file = path.join(dir, 'monolith.json');
+    fs.mkdirSync(path.join(dir, 'images'), { recursive: true });
+    this.data = this.read();
+  }
+
+  read() {
+    for (const f of [this.file, `${this.file}.bak`]) {
+      try { return this.sanitize(JSON.parse(fs.readFileSync(f, 'utf8'))); } catch { /* essai suivant */ }
+    }
+    return this.sanitize({});
+  }
+
+  sanitize(d) {
+    const arr = (x) => (Array.isArray(x) ? x : []);
+    const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+    return {
+      ...structuredClone(EMPTY), lastScan: d.lastScan || null,
+      settings: { ...structuredClone(DEFAULT_SETTINGS), ...obj(d.settings) },
+      games: arr(d.games), manual: arr(d.manual), folders: arr(d.folders), edits: obj(d.edits), stats: obj(d.stats),
+    };
+  }
+
+  save() { clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), 250); }
+
+  flush() {
+    clearTimeout(this.timer);
+    const tmp = `${this.file}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 1));
+    if (fs.existsSync(this.file)) fs.copyFileSync(this.file, `${this.file}.bak`);
+    fs.renameSync(tmp, this.file);
+  }
+
+  game(id) {
+    const base = this.data.games.find((g) => g.id === id) || this.data.manual.find((g) => g.id === id);
+    return base ? { ...base, ...(this.data.edits[id] || {}) } : null;
+  }
+
+  edit(ids, patch) {
+    for (const id of ids) {
+      const e = { ...(this.data.edits[id] || {}), ...patch };
+      for (const k of Object.keys(e)) if (e[k] === null || e[k] === undefined) delete e[k];
+      if (Object.keys(e).length) this.data.edits[id] = e; else delete this.data.edits[id];
+    }
+    this.save();
+  }
+
+  saveFolder({ id, name, parent = null, color = null }) {
+    const folders = this.data.folders;
+    // Un dossier ne peut pas être rangé dans lui-même ni dans un de ses sous-dossiers.
+    for (let p = parent; p; p = folders.find((f) => f.id === p)?.parent) if (p === id) return null;
+    const existing = folders.find((f) => f.id === id);
+    const next = { id: id || `f-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: String(name).trim().slice(0, 80) || 'Sans nom', parent, color };
+    if (existing) Object.assign(existing, next); else folders.push(next);
+    this.save();
+    return next;
+  }
+
+  // Le contenu remonte dans le dossier parent : supprimer un dossier ne perd jamais de jeu.
+  deleteFolder(id) {
+    const folder = this.data.folders.find((f) => f.id === id);
+    if (!folder) return;
+    for (const f of this.data.folders) if (f.parent === id) f.parent = folder.parent || null;
+    for (const [gid, e] of Object.entries(this.data.edits)) if (e.folder === id) this.edit([gid], { folder: folder.parent || null });
+    this.data.folders = this.data.folders.filter((f) => f.id !== id);
+    this.save();
+  }
+}
+
+module.exports = { Store, DEFAULT_SETTINGS };
