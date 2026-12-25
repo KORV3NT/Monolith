@@ -1,0 +1,23 @@
+# Fabrique l'installeur à partir de l'application déjà construite par scripts/build.js
+appId: monolith.launcher
+productName: Monolith
+directories:
+  output: dist/installeur
+  buildResources: build
+win:
+  target: nsis
+  icon: src/ui/icon.ico
+  signAndEditExecutable: false
+nsis:
+  artifactName: Monolith-Installation-${version}.exe
+  oneClick: false
+  # Installation pour l'utilisateur seul : aucun droit administrateur demandé
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Monolith
+  installerLanguages: [fr_FR, en_US]
+  deleteAppDataOnUninstall: false
+  include: build/installer.nsh

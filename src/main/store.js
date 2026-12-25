@@ -11,7 +11,7 @@ const DEFAULT_SETTINGS = {
   background: null, bgBlur: 0, bgDim: 0, gameBackdrop: true, animations: true, customCss: '',
   sort: 'title', sortDir: 1, sorts: {}, collapsed: [],
   onLaunch: 'minimize', restoreAfter: true, closeToTray: false, autostart: false, startFullscreen: false, shortcut: '',
-  onlineArt: true, scanOnStart: true, ownedGames: true, show: 'installed', removable: false, scanPaths: [], excluded: [],
+  onlineArt: true, scanOnStart: true, ownedGames: true, show: 'installed', removable: false, scanPaths: [], excluded: [], setupDone: false,
 };
 const EMPTY = { version: 1, settings: {}, games: [], manual: [], edits: {}, folders: [], stats: {}, epicSessions: {}, rockstarSessions: {}, owned: [], ownedInfo: {}, meta: {}, sizes: {}, steamKey: null, steamDir: null, lastScan: null };
 
@@ -37,7 +37,8 @@ class Store {
     const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
     return {
       ...structuredClone(EMPTY), lastScan: d.lastScan || null,
-      settings: { ...structuredClone(DEFAULT_SETTINGS), ...obj(d.settings) },
+      // Une bibliothèque qui existait avant l'assistant n'a pas à le subir.
+      settings: { ...structuredClone(DEFAULT_SETTINGS), ...(d.settings ? { setupDone: true } : {}), ...obj(d.settings) },
       games: arr(d.games), manual: arr(d.manual), owned: arr(d.owned), ownedInfo: obj(d.ownedInfo), meta: obj(d.meta), sizes: obj(d.sizes), steamKey: typeof d.steamKey === 'string' ? d.steamKey : null, folders: arr(d.folders), edits: obj(d.edits), stats: obj(d.stats), epicSessions: obj(d.epicSessions), rockstarSessions: obj(d.rockstarSessions), steamDir: d.steamDir || null,
     };
   }

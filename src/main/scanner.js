@@ -87,7 +87,7 @@ async function fromSteam(info) {
 }
 
 // Epic a deux générations de launcher. L'ancienne écrit dans ProgramData ; la nouvelle (fin 2026), dans LocalAppData.
-const EPIC_V1 = 'C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data';
+const EPIC_V1 = path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'Epic', 'EpicGamesLauncher', 'Data');
 const EPIC_V2 = path.join(process.env.LOCALAPPDATA || '', 'com.epicgames.eglv2');
 
 // Titres et images connus d'Epic, par identifiant de catalogue ou de jeu.
@@ -164,7 +164,7 @@ function fromUbisoft(info) {
 }
 
 async function fromRiot(info) {
-  const j = await readJson('C:\\ProgramData\\Riot Games\\RiotClientInstalls.json').catch(() => null);
+  const j = await readJson(path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'Riot Games', 'RiotClientInstalls.json')).catch(() => null);
   const client = j && clean(j.rc_default || j.rc_live || '');
   if (!client || !(await exists(client))) return [];
   const out = [];

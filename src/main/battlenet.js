@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const PRODUCT_DB = 'C:\\ProgramData\\Battle.net\\Agent\\product.db';
+const PRODUCT_DB = path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'Battle.net', 'Agent', 'product.db');
 const LOGS = path.join(process.env.LOCALAPPDATA || '', 'Battle.net', 'Logs');
 
 // Codes de la commande « launch ». Pour un jeu absent de la liste, « launch_uid » accepte l'identifiant de l'agent.

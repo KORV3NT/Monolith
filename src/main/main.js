@@ -74,6 +74,8 @@ function importHistory(force) {
 
 // Adresse de remplacement réservée aux essais, ignorée par l'exécutable.
 const STEAM_API = (!app.isPackaged && process.env.MONOLITH_STEAM_API) || undefined;
+// Rien ne part sur internet avant que l'utilisateur ait pu refuser dans l'assistant.
+const online = () => store.data.settings.onlineArt && store.data.settings.setupDone;
 const webFetch = (u, o) => net.fetch(u, { ...o, credentials: 'omit' });
 const steamKey = () => { try { return store.data.steamKey && safeStorage.decryptString(Buffer.from(store.data.steamKey, 'base64')); } catch { return null; } };
 
@@ -160,7 +162,7 @@ function mergeArt(previous = {}, fresh = {}) {
 }
 
 async function fetchMissingArt(force = false) {
-  if (artBusy || !store.data.settings.onlineArt) return;
+  if (artBusy || !online()) return;
   artBusy = true;
   try {
     const week = 7 * 864e5;
@@ -186,7 +188,7 @@ async function artOf(g, options) {
 // ---------- Informations servant au tri ----------
 
 async function fetchMeta() {
-  if (metaBusy || !store.data.settings.onlineArt) return;
+  if (metaBusy || !online()) return;
   metaBusy = true;
   try {
     const { meta } = store.data, month = 30 * DAY;
@@ -277,7 +279,7 @@ const handlers = {
   saveSettings(patch) {
     Object.assign(store.data.settings, patch); store.save();
     const system = ['autostart', 'shortcut'].some((k) => k in patch);
-    if (patch.onlineArt) { fetchMissingArt(); fetchMeta(); }
+    if (patch.onlineArt || patch.setupDone) { fetchMissingArt(); fetchMeta(); }
     if ('ownedGames' in patch) refreshOwned().catch(() => {}).then(() => fetchMissingArt());
     return system ? applySystemSettings() : true;
   },
@@ -324,7 +326,7 @@ const handlers = {
   fetchArt: () => fetchMissingArt(true),
   async artFor(id) {
     const g = store.data.owned.find((x) => x.id === id);
-    if (!g || g.fullArt || !store.data.settings.onlineArt) return;
+    if (!g || g.fullArt || !online()) return;
     g.fullArt = true;
     await artOf(g);
   },

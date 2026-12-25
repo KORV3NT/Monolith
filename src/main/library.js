@@ -6,7 +6,7 @@ const { parseVdf } = require('./history');
 const { epicCatalog, epicGame, prettyTitle, steamArt } = require('./scanner');
 
 const EPIC_ACCOUNTS = path.join(process.env.LOCALAPPDATA || '', 'com.epicgames.eglv2', 'cache', 'prod', 'account');
-const GALAXY_DB = 'C:\\ProgramData\\GOG.com\\Galaxy\\storage\\galaxy-2.0.db';
+const GALAXY_DB = path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'GOG.com', 'Galaxy', 'storage', 'galaxy-2.0.db');
 const STEAM_TOOLS = new Set([228980, 250820, 431960, 1070560, 1391110, 1628350]);
 
 async function epicOwned(accounts = EPIC_ACCOUNTS) {

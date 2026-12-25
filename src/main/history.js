@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const GALAXY_DB = 'C:\\ProgramData\\GOG.com\\Galaxy\\storage\\galaxy-2.0.db';
+const GALAXY_DB = path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'GOG.com', 'Galaxy', 'storage', 'galaxy-2.0.db');
 
 function parseVdf(text) {
   const root = {}, stack = [root];

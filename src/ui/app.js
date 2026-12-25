@@ -638,12 +638,25 @@ function setDesign(k) {
   ui.sheet = false; renderNow(); drawSettings();
 }
 
+// Clé Steam : utilisé par les réglages et par l'assistant de premier lancement.
+const librarySize = (k, empty) => { const x = S.ownedInfo[k]; return x?.error ? x.error : x?.total ? `${x.total} jeu${x.total > 1 ? 'x' : ''} dans ta bibliothèque` : empty; };
+function steamBlock() {
+  const input = h('input', { type: 'password', 'data-key': 'steam-key', placeholder: 'Colle ta clé ici', 'aria-label': 'Clé Steam', autocomplete: 'off', spellcheck: 'false' });
+  const save = async (e) => { e.preventDefault(); const b = $('#steam-form .primary'); b.disabled = true; b.textContent = 'Vérification…'; const r = await api.setSteamKey(input.value); if (r.error) { b.disabled = false; b.textContent = 'Enregistrer'; return toast(r.error); } toast(`${r.total} jeux Steam trouvés.`); setTimeout(drawSettings, 120); };
+  return [
+    h('h2', {}, 'Steam'),
+    S.hasSteamKey ? h('p.path', {}, librarySize('steam', 'Clé enregistrée. La liste arrive au prochain scan.')) : h('p.path', {}, 'Steam demande une clé gratuite pour donner ta liste. Ouvre la page, écris « monolith » comme nom de domaine, puis copie la clé obtenue.'),
+    S.hasSteamKey ? h('div.row', {}, h('button', { onclick: async () => { if (await ask({ title: 'Retirer la clé Steam ?', text: 'Tes jeux Steam non installés disparaissent de Monolith. Pour annuler la clé elle-même, passe par la page Steam.', ok: 'Retirer' })) { await api.removeSteamKey(); setTimeout(drawSettings, 120); } } }, 'Retirer la clé'), h('button.quiet', { onclick: () => api.openSteamKeyPage() }, 'Page Steam'))
+      : h('form', { id: 'steam-form', class: 'paths', onsubmit: save }, h('button', { type: 'button', onclick: () => api.openSteamKeyPage() }, 'Ouvrir la page Steam'), input, h('button.primary', {}, 'Enregistrer')),
+    h('p.path', {}, 'La clé reste sur ce PC, chiffrée par Windows. Elle ne sert qu’à lire ta liste de jeux et n’est jamais incluse dans une sauvegarde exportée.')];
+}
+
 const TABS = {
   design: ['Design', () => [
-    h('div.designs', {}, Object.entries(DESIGNS).map(([k, d]) => h('button', { 'aria-pressed': String(S.settings.design === k), onclick: () => setDesign(k) }, sketch(k), h('span', {}, h('b', {}, d.name), d.text)))),
+    h('div.designs', {}, Object.entries(DESIGNS).map(([k, d]) => h('button', { 'data-key': `design-${k}`, 'aria-pressed': String(S.settings.design === k), onclick: () => setDesign(k) }, sketch(k), h('span', {}, h('b', {}, d.name), d.text)))),
     h('p.path', {}, 'Choisir un design règle aussi ses couleurs, ses polices et ses cartes. Tu peux tout modifier ensuite dans les autres onglets.')]],
   theme: ['Couleurs', () => [
-    h('div.themes', {}, Object.entries(THEMES).map(([k, t]) => h('button', { 'aria-pressed': String(S.settings.theme === k), vars: { '--tb': t.bg, '--tt': t.text, '--ts': t.surface, '--ta': t.accent }, onclick: () => { setSetting('colors', {}); setSetting('theme', k); drawSettings(); } }, h('i'), h('span', {}, t.name)))),
+    h('div.themes', {}, Object.entries(THEMES).map(([k, t]) => h('button', { 'data-key': `theme-${k}`, 'aria-pressed': String(S.settings.theme === k), vars: { '--tb': t.bg, '--tt': t.text, '--ts': t.surface, '--ta': t.accent }, onclick: () => { setSetting('colors', {}); setSetting('theme', k); drawSettings(); } }, h('i'), h('span', {}, t.name)))),
     h('h2', {}, 'Ajuster'),
     ...[['accent', 'Accent'], ['bg', 'Fond'], ['surface', 'Panneaux'], ['text', 'Texte']].map(([k, n]) => row(n, h('input', { type: 'color', value: palette()[k], oninput: (e) => setSetting('colors', { ...S.settings.colors, [k]: e.target.value }, false) }))),
     h('h2', {}, 'Typographie'), h('datalist', { id: 'fonts' }, FONTS.map((f) => h('option', { value: f }))),
@@ -662,20 +675,11 @@ const TABS = {
     choice('onLaunch', 'Au lancement d’un jeu', { minimize: 'Réduire Monolith', tray: 'Cacher près de l’horloge', none: 'Ne rien faire' }), toggle('restoreAfter', 'Revenir quand le jeu se ferme'),
     toggle('closeToTray', 'Rester actif après fermeture', 'Monolith reste près de l’horloge Windows.'), toggle('autostart', 'Démarrer avec Windows'),
     row('Raccourci global', h('input', { value: S.settings.shortcut, placeholder: 'Clique, puis tape', readonly: true, onkeydown: shortcutKey }), 'Affiche Monolith depuis n’importe où. Suppr pour effacer.')]],
-  accounts: ['Mes jeux', () => {
-    const n = (k) => S.ownedInfo[k], state = (k, empty) => (n(k)?.error ? n(k).error : n(k)?.total ? `${n(k).total} jeu${n(k).total > 1 ? 'x' : ''} dans ta bibliothèque` : empty);
-    const input = h('input', { type: 'password', placeholder: 'Colle ta clé ici', 'aria-label': 'Clé Steam', autocomplete: 'off', spellcheck: 'false' });
-    const save = async (e) => { e.preventDefault(); const b = $('#steam-form .primary'); b.disabled = true; b.textContent = 'Vérification…'; const r = await api.setSteamKey(input.value); if (r.error) { b.disabled = false; b.textContent = 'Enregistrer'; return toast(r.error); } toast(`${r.total} jeux Steam trouvés.`); setTimeout(drawSettings, 120); };
-    return [
-      toggle('ownedGames', 'Afficher mes jeux non installés', 'Tes jeux achetés, même jamais installés. Aucun mot de passe n’est demandé.'),
-      h('h2', {}, 'Epic Games'), h('p.path', {}, state('epic', 'Aucune bibliothèque trouvée. Ouvre Epic une fois, puis relance un scan.')),
-      h('h2', {}, 'GOG'), h('p.path', {}, state('gog', 'Aucune bibliothèque trouvée. Ouvre GOG Galaxy une fois, puis relance un scan.')),
-      h('h2', {}, 'Steam'),
-      S.hasSteamKey ? h('p.path', {}, state('steam', 'Clé enregistrée. La liste arrive au prochain scan.')) : h('p.path', {}, 'Steam demande une clé gratuite pour donner ta liste. Ouvre la page, écris « monolith » comme nom de domaine, puis copie la clé obtenue.'),
-      S.hasSteamKey ? h('div.row', {}, h('button', { onclick: async () => { if (await ask({ title: 'Retirer la clé Steam ?', text: 'Tes jeux Steam non installés disparaissent de Monolith. Pour annuler la clé elle-même, passe par la page Steam.', ok: 'Retirer' })) { await api.removeSteamKey(); setTimeout(drawSettings, 120); } } }, 'Retirer la clé'), h('button.quiet', { onclick: () => api.openSteamKeyPage() }, 'Page Steam'))
-        : h('form', { id: 'steam-form', class: 'paths', onsubmit: save }, h('button', { type: 'button', onclick: () => api.openSteamKeyPage() }, 'Ouvrir la page Steam'), input, h('button.primary', {}, 'Enregistrer')),
-      h('p.path', {}, 'La clé reste sur ce PC, chiffrée par Windows. Elle ne sert qu’à lire ta liste de jeux et n’est jamais incluse dans une sauvegarde exportée.')];
-  }],
+  accounts: ['Mes jeux', () => [
+    toggle('ownedGames', 'Afficher mes jeux non installés', 'Tes jeux achetés, même jamais installés. Aucun mot de passe n’est demandé.'),
+    h('h2', {}, 'Epic Games'), h('p.path', {}, librarySize('epic', 'Aucune bibliothèque trouvée. Ouvre Epic une fois, puis relance un scan.')),
+    h('h2', {}, 'GOG'), h('p.path', {}, librarySize('gog', 'Aucune bibliothèque trouvée. Ouvre GOG Galaxy une fois, puis relance un scan.')),
+    ...steamBlock()]],
   scan: ['Scan', () => [
     h('p.path', {}, S.lastScan ? `Dernier scan : ${new Date(S.lastScan).toLocaleString('fr-FR')}` : 'Aucun scan pour l’instant.'),
     toggle('scanOnStart', 'Scanner au démarrage'), toggle('removable', 'Inclure les clés et disques amovibles'), toggle('onlineArt', 'Chercher les images et les infos en ligne', 'Envoie le nom ou l’identifiant de tes jeux à Steam, Epic et GOG, pour les images, le genre, la date de sortie et la note.'),
@@ -685,6 +689,7 @@ const TABS = {
     h('label', {}, h('b', {}, 'CSS libre'), h('p.path', {}, 'Change n’importe quel élément. Exemple : .card .name { text-align: center }'), h('textarea#css', { id: 'css', value: S.settings.customCss, spellcheck: 'false', oninput: (e) => setSetting('customCss', e.target.value, false) })),
     h('h2', {}, 'Sauvegarde'),
     h('div.paths', {}, h('button', { onclick: async () => { if (await api.exportData()) toast('Sauvegarde exportée.'); } }, 'Exporter mes réglages et dossiers'), h('button', { onclick: async () => { const r = await api.importData(); if (r?.error) toast(r.error); else if (r) { drawSettings(); toast('Sauvegarde importée.'); } } }, 'Importer une sauvegarde')),
+    h('h2', {}, 'Assistant'), h('div.paths', {}, h('button', { onclick: () => openSetup() }, 'Refaire la configuration guidée')),
     h('p.path', {}, `Monolith ${S.version}`)]],
 };
 function shortcutKey(e) {
@@ -703,11 +708,13 @@ function drawSettings() {
     h('div.tabs', { role: 'tablist' }, Object.entries(TABS).map(([k, [n]]) => h('button', { role: 'tab', 'aria-selected': String(ui.tab === k), onclick: () => { ui.tab = k; drawSettings(); $('.pane', d).scrollTop = 0; } }, n))),
     h('div.pane', {}, ...TABS[ui.tab][1]().filter(Boolean)));
   $('.pane', d).scrollTop = top;
+  if (setupOpen()) keepFocus($('#setup'), drawSetup);
 }
 
 // ---------- Clavier et manette ----------
 
 function moveFocus(dx, dy) {
+  if (setupOpen()) { const b = $$('button, input, select', $('#setup')).filter((x) => x.offsetParent); return b[Math.max(0, Math.min(b.length - 1, b.indexOf(document.activeElement) + (dx || dy)))]?.focus(); }
   // Fenêtre ouverte : on se déplace dans ses boutons, pas dans les jeux derrière.
   if (isGalerie() && ui.sheet) { const b = $$('button, summary', $('#detail')).filter((x) => x.offsetParent), i = b.indexOf(document.activeElement); return b[i < 0 ? Math.min(1, b.length - 1) : Math.max(0, Math.min(b.length - 1, i + (dx || dy)))]?.focus(); }
   const cells = $$('.folder, .card', $('#main'));
@@ -727,8 +734,8 @@ function back() {
   else if (ui.q || ui.nav !== 'library') go('library');
 }
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); return $('#search').focus(); }
-  if ($('dialog[open]')) return;
+  if (e.ctrlKey && e.key.toLowerCase() === 'f' && !setupOpen()) { e.preventDefault(); return $('#search').focus(); }
+  if ($('dialog[open]') || setupOpen()) return;
   if (e.key === 'Escape') { document.activeElement?.blur(); return back(); }
   if (!$('#menu').hidden && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const b = $$('button', $('#menu')); return b[(b.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); }
   if (e.target.matches('input, textarea, select')) { if (e.target.id === 'search' && ['ArrowDown', 'Enter'].includes(e.key)) { e.preventDefault(); moveFocus(1, 0); } return; }
@@ -758,7 +765,7 @@ addEventListener('gamepadconnected', () => { toast('Manette prête. A : jouer, X
 // ---------- Glisser-déposer depuis Windows ----------
 
 // Seuls les vrais fichiers venus de Windows comptent, pas les jeux qu'on déplace dans Monolith.
-const isFiles = (e) => e.dataTransfer?.types.includes('Files') && !e.dataTransfer.types.includes('monolith');
+const isFiles = (e) => !setupOpen() && e.dataTransfer?.types.includes('Files') && !e.dataTransfer.types.includes('monolith');
 let zoneTimer;
 const hideZone = () => { clearTimeout(zoneTimer); $('#dropzone').hidden = true; };
 addEventListener('dragover', (e) => {
@@ -785,7 +792,7 @@ api.on((e) => {
   if (e.type === 'scan-start') { found = 0; S.scanning = true; scanText('Lecture des lanceurs installés…'); render(); }
   if (e.type === 'game') { found++; scanText(`${found} jeux trouvés. Dernier : ${e.game.title}`); }
   if (e.type === 'progress') scanText(`${found} jeux trouvés. ${e.count.toLocaleString('fr-FR')} dossiers parcourus : ${e.dir}`);
-  if (e.type === 'scan-done') { scanText(null); if (e.cancelled) toast('Scan arrêté. Les jeux déjà connus sont conservés.'); else if (e.first) toast(`${e.total} jeux trouvés en ${Math.round(e.ms / 1000)} s.`); else if (e.added) toast(`${e.added} nouveau${e.added > 1 ? 'x' : ''} jeu${e.added > 1 ? 'x' : ''} trouvé${e.added > 1 ? 's' : ''}.`); for (const x of e.errors) toast(x); }
+  if (e.type === 'scan-done') { scanText(null); if (setupOpen()) setTimeout(() => keepFocus($('#setup'), drawSetup), 150); if (e.cancelled) toast('Scan arrêté. Les jeux déjà connus sont conservés.'); else if (e.first) toast(`${e.total} jeux trouvés en ${Math.round(e.ms / 1000)} s.`); else if (e.added) toast(`${e.added} nouveau${e.added > 1 ? 'x' : ''} jeu${e.added > 1 ? 'x' : ''} trouvé${e.added > 1 ? 's' : ''}.`); for (const x of e.errors) toast(x); }
   if (e.type === 'scan-error') { scanText(null); toast(`Le scan a échoué : ${e.message}`); }
   if (e.type === 'ended' && e.failed) {
     const g = byId(e.id);
@@ -807,4 +814,4 @@ for (const b of $$('[data-win]')) b.addEventListener('click', () => api.window(b
 addEventListener('click', () => { $('#menu').hidden = true; closeSortPanel(); });
 const tick = () => { $('#clock').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
 tick(); setInterval(tick, 5000);
-api.state().then((s) => { S = s; applySettings(); renderNow(); });
+api.state().then((s) => { S = s; applySettings(); renderNow(); if (!S.settings.setupDone) openSetup(); });
