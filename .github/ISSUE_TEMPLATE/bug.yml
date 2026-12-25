@@ -1,0 +1,43 @@
+name: Signaler un bug
+description: Quelque chose ne fonctionne pas comme prévu.
+labels: [bug]
+body:
+  - type: textarea
+    id: probleme
+    attributes:
+      label: Que se passe-t-il ?
+      description: Et qu'est-ce qui aurait dû se passer ? Une capture d'écran aide souvent.
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Comment le reproduire ?
+      placeholder: |
+        1. J'ouvre…
+        2. Je clique sur…
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de Monolith
+      description: Dans Personnaliser > Avancé, tout en bas.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options: [Windows 11, Windows 10]
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: Jeu et launcher concernés
+      placeholder: Rocket League, Epic Games
+  - type: markdown
+    attributes:
+      value: Ne partage jamais ta clé Steam ni un fichier de connexion.

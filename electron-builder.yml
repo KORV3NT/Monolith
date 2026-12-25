@@ -20,4 +20,6 @@ nsis:
   shortcutName: Monolith
   installerLanguages: [fr_FR, en_US]
   deleteAppDataOnUninstall: false
+  # Pas de mise à jour automatique : inutile de produire les fichiers qui la servent
+  differentialPackage: false
   include: build/installer.nsh

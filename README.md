@@ -1,39 +1,85 @@
+<div align="center">
+
+<img src="src/ui/icon.png" width="96" alt="">
+
 # Monolith
 
-Tous tes jeux PC dans une seule application : elle scanne les disques, retrouve les jeux et les lance directement.
+**Tous tes jeux PC, un seul bloc.**
 
-## Utiliser
+Monolith retrouve les jeux de Steam, Epic Games, GOG, Battle.net, Xbox, Riot, Ubisoft, EA et Rockstar, ainsi que ceux sans launcher, et les réunit dans une bibliothèque que tu personnalises de fond en comble.
 
-Ouvre `dist/Monolith-win32-x64/Monolith.exe`. Le dossier entier est nécessaire : pour le déplacer, déplace tout le dossier.
+[![Tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
+![Windows 10 et 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-2ea44f)](LICENSE)
 
-## Développer
+[**Télécharger**](../../releases/latest) · [Nouveautés](CHANGELOG.md) · [Signaler un problème](../../issues/new/choose) · [Contribuer](CONTRIBUTING.md)
 
-| Commande            | Effet                                                              |
-| ------------------- | ------------------------------------------------------------------ |
-| `npm install`       | Installe Electron                                                  |
-| `npm start`         | Lance l'application                                                |
-| `npm test`          | Lance les tests                                                    |
-| `npm run scan`      | Affiche le résultat de la détection, sans interface                |
-| `npm run build`     | Refabrique l'exécutable dans `dist/` (ferme Monolith avant)        |
-| `npm run installer` | Refabrique l'exécutable, puis l'installeur dans `dist/installeur/` |
+![La bibliothèque de Monolith, design Verre](docs/verre.webp)
 
-## Partager
+</div>
 
-Envoie `dist/installeur/Monolith-Installation-<version>.exe`. Il s'installe sans droits administrateur, sur Windows 10 ou 11 (64 bits).
-L'installeur n'est pas signé : Windows affiche un avertissement, à passer avec « Informations complémentaires », puis « Exécuter quand même ».
-Pour publier une mise à jour, augmente `version` dans `package.json`, puis relance `npm run installer`. Les réglages des utilisateurs sont conservés.
+## Fonctionnalités
 
-## Organisation du code
+- **Détection automatique.** Les catalogues des launchers sont lus en quelques secondes, puis les disques sont parcourus pour trouver le reste.
+- **Lancement direct.** Le jeu démarre sans passer par son launcher quand c'est possible, et par lui quand il est nécessaire pour te connecter.
+- **Temps de jeu réuni.** Le total de Steam et de GOG, les parties récentes d'Epic et de Rockstar, et tout ce qui est lancé depuis Monolith.
+- **Jeux non installés.** Ta bibliothèque Epic, GOG et Steam complète, avec un bouton pour installer.
+- **Rangement.** Dossiers, sous-dossiers, favoris, tags, huit critères de tri et sept regroupements.
+- **Personnalisation.** Trois designs, huit palettes, polices, images de fond, jaquettes, format des cartes et CSS libre.
 
-- `src/main/scanner.js` : détection (catalogues des lanceurs, puis parcours des disques)
-- `src/main/exe-picker.js` : choix du bon `.exe`
-- `src/main/launcher.js` : lancement et temps de jeu
-- `src/main/art.js` : jaquettes manquantes
-- `src/main/store.js` : sauvegarde. Un scan ne modifie jamais les choix de l'utilisateur
-- `src/ui/` : interface. Les thèmes sont dans `themes.js`
+| Cinéma                             | Galerie                              |
+| ---------------------------------- | ------------------------------------ |
+| ![Design Cinéma](docs/cinema.webp) | ![Design Galerie](docs/galerie.webp) |
 
-Les données sont dans `%APPDATA%\Monolith\monolith.json`.
+## Installation
 
-## Limites
+1. Télécharge `Monolith-Installation-x.y.z.exe` depuis la [dernière version](../../releases/latest).
+2. Lance-le. Aucun droit administrateur n'est nécessaire.
+3. Laisse-toi guider par l'assistant de premier lancement.
 
-Monolith ne contourne aucune protection. Un jeu dont le DRM, l'anti-triche ou le mode en ligne exige Steam, Epic ou un autre client le démarrera lui-même.
+L'installeur n'est pas signé : Windows peut afficher « Windows a protégé votre ordinateur ». Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. Chaque version est accompagnée d'un fichier `SHA256SUMS.txt` pour vérifier ton téléchargement.
+
+Une archive `Monolith-Portable-x.y.z.zip` est aussi disponible, à extraire entièrement avant de lancer `Monolith.exe`.
+
+## Vie privée
+
+- Aucun compte, aucun mot de passe, aucune statistique d'utilisation.
+- Tes données restent dans `%APPDATA%\Monolith`.
+- Pour les images, les genres, les dates et les notes, Monolith envoie le nom ou l'identifiant de tes jeux à Steam, Epic et GOG. Rien ne part avant la fin de l'assistant, et l'option se désactive.
+- La clé Steam est facultative. Elle est chiffrée par Windows et n'est transmise qu'à Steam.
+
+## Limites connues
+
+- Monolith ne contourne aucune protection. Un jeu dont le DRM, l'anti-triche ou le mode en ligne exige son launcher l'ouvrira.
+- Epic et Rockstar ne gardent sur le PC que les parties récentes. Le vrai total peut être saisi dans la fiche du jeu.
+- L'interface est en français uniquement.
+
+## Développement
+
+Il faut Windows et [Node.js](https://nodejs.org) 24 ou plus récent.
+
+```powershell
+npm install
+npm start
+```
+
+| Commande            | Effet                                               |
+| ------------------- | --------------------------------------------------- |
+| `npm test`          | Lance les tests                                     |
+| `npm run lint`      | Vérifie le code et sa mise en forme                 |
+| `npm run format`    | Remet le code en forme                              |
+| `npm run scan`      | Affiche le résultat de la détection, sans interface |
+| `npm run build`     | Fabrique l'application dans `dist/`                 |
+| `npm run installer` | Fabrique l'application, puis son installeur         |
+
+L'organisation du code et la publication d'une version sont décrites dans [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## In English
+
+Monolith is a customizable Windows game library. It finds games from every major launcher, plus those without one, and starts them from a single place. The interface is currently French only; translations are welcome.
+
+## Licence
+
+[MIT](LICENSE). Les polices Onest, Unbounded et Bricolage Grotesque sont distribuées sous licence SIL OFL, jointe dans [src/ui/fonts](src/ui/fonts).
+
+Monolith est un projet indépendant, sans lien avec Valve, Epic Games, GOG, Blizzard, Microsoft, Riot Games, Ubisoft, Electronic Arts ou Rockstar Games. Les noms, logos et jaquettes appartiennent à leurs propriétaires.

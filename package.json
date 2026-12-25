@@ -3,11 +3,28 @@
   "productName": "Monolith",
   "version": "1.0.0",
   "description": "Tous tes jeux, un seul bloc.",
-  "main": "src/main/main.js",
+  "keywords": [
+    "game-launcher",
+    "game-library",
+    "electron",
+    "windows",
+    "steam",
+    "epic-games",
+    "gog",
+    "battlenet"
+  ],
+  "license": "MIT",
+  "author": "Monolith",
   "private": true,
+  "main": "src/main/main.js",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
     "scan": "node scripts/scan-cli.js",
     "build": "node scripts/build.js",
     "installer": "node scripts/build.js && electron-builder --win nsis --prepackaged dist/Monolith-win32-x64 --publish never"
@@ -23,6 +40,5 @@
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "prettier": "^3.10.3"
-  },
-  "author": "Monolith"
+  }
 }

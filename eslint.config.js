@@ -18,7 +18,10 @@ module.exports = [
   {
     files: ['**/*.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals: globals.node },
-    rules: { 'no-empty': ['error', { allowEmptyCatch: true }], 'no-unused-vars': ['error', { caughtErrors: 'none', ignoreRestSiblings: true }] },
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-unused-vars': ['error', { caughtErrors: 'none', ignoreRestSiblings: true }],
+    },
   },
   {
     files: ['src/ui/*.js'],

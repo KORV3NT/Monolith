@@ -1,0 +1,48 @@
+# Une étiquette « v1.2.3 » envoyée sur GitHub fabrique et publie la version correspondante.
+name: Version
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      # Échoue tout de suite si l'étiquette, package.json et le changelog ne concordent pas.
+      - name: Préparer les notes de version
+        run: node scripts/release-notes.js "$env:GITHUB_REF_NAME" notes.md
+
+      - run: npm run lint
+      - run: npm test
+      - run: npm run installer
+
+      - name: Rassembler les fichiers
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          New-Item -ItemType Directory publication | Out-Null
+          Move-Item "dist/installeur/Monolith-Installation-$version.exe" publication/
+          Rename-Item dist/Monolith-win32-x64 Monolith
+          Compress-Archive dist/Monolith "publication/Monolith-Portable-$version.zip"
+          Get-ChildItem publication -File |
+            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
+            Set-Content publication/SHA256SUMS.txt -Encoding ascii
+
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = (Get-ChildItem publication -File).FullName
+          gh release create $env:GITHUB_REF_NAME $files --title "Monolith $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notes.md --verify-tag
