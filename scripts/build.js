@@ -1,0 +1,17 @@
+'use strict';
+// Produit dist/Monolith-win32-x64/Monolith.exe
+const path = require('node:path');
+
+async function main() {
+  const { packager } = await import('@electron/packager');
+  const root = path.join(__dirname, '..');
+  const [out] = await packager({
+    dir: root, out: path.join(root, 'dist'), name: 'Monolith', platform: 'win32', arch: 'x64', overwrite: true, asar: true, prune: true,
+    icon: path.join(root, 'src', 'ui', 'icon.ico'),
+    ignore: [/^\/(dist|test|scripts|\.git)($|\/)/, /^\/README\.md$/],
+    win32metadata: { FileDescription: 'Monolith', ProductName: 'Monolith', CompanyName: 'Monolith' },
+  });
+  console.log(out);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

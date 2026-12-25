@@ -18,6 +18,8 @@ test('remonte à la racine du jeu', () => {
 test('reconnaît les moteurs, ignore le reste', () => {
   assert.ok(signals(['peak.exe'], ['peak_data']).score >= 5);
   assert.ok(signals(['wow.exe', '.build.info'], []).score >= 5);
+  // Reconnu dès la racine, sans dépendre de l'ordre de lecture des sous-dossiers.
+  assert.ok(signals(['mon jeu.exe'], ['engine', 'monprojet']).score >= 5);
   assert.equal(signals(['notepad.exe', 'readme.txt'], ['docs']).score, 0);
 });
 test('classe les exécutables', () => {

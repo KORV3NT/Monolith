@@ -199,7 +199,7 @@ function signals(files, dirs) {
   const add = (n, w) => { s += n; why.push(w); };
   if (exes.some((e) => d.has(`${e}_data`))) add(6, 'Unity');
   if (exes.some((e) => e.endsWith('-win64-shipping') || e.endsWith('-wingdk-shipping'))) add(6, 'Unreal');
-  if (exes.length && d.has('engine') && f.has('manifest_nonufsfiles_win64.txt')) add(6, 'Unreal');
+  if (exes.length && d.has('engine') && dirs.length > 1) add(6, 'Unreal'); // racine d'un jeu Unreal : Jeu.exe + Engine + Projet
   if (f.has('steam_api.dll') || f.has('steam_api64.dll')) add(4, 'Steamworks');
   if (f.has('galaxy.dll') || f.has('galaxy64.dll')) add(3, 'GOG');
   if (files.some((x) => /^goggame-\d+\.info$/.test(x))) add(6, 'GOG');
@@ -311,6 +311,8 @@ async function scan(opts = {}, emit = () => {}) {
       const title = prettyTitle(path.basename(root), true);
       const g = await build({ id: idFor('disk', root), source: 'disk', title, root, confidence: sig.score >= 5 ? 'high' : 'low', why: sig.why });
       if (!g.exe) return;
+      // Le parcours est parallèle : un indice faible peut être lu avant un indice fort du même jeu.
+      if (g.candidates.some((p) => /-shipping\.exe$/i.test(p))) g.confidence = 'high';
       // Projets en cours de développement et applications : à confirmer par l'utilisateur.
       if (/[\\/](dev|projects?|projets?|repos|source|unity games|appdata|program files)( \(x86\))?[\\/]/i.test(`${root}\\`)) g.confidence = 'low';
       games.push(g);

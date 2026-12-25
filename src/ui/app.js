@@ -241,7 +241,7 @@ function renderMain() {
   const last = s.showHero && !ui.q && ui.nav === 'library' && games().filter((g) => visible(g) && g.last).sort((a, b) => b.last - a.last)[0];
   const save = (k) => (e) => setSetting(k, e.target.value);
   $('#main').replaceChildren(...[
-    last && h('section.hero', {}, (last.hero || last.art?.hero || last.art?.header) && picture(last, true),
+    last && h('section.hero', { vars: { '--h': hue(last.title) } }, (last.hero || last.art?.hero || last.art?.header) && picture(last, true),
       h('div', {}, h('h1', {}, last.title), h('p', {}, `${ago(last.last)}${last.seconds ? `, ${duration(last.seconds)} de jeu au total` : ''}`), h('button.primary', { 'data-key': 'hero-play', onclick: () => launch(last.id) }, last.live ? 'En cours' : 'Reprendre'))),
     h('div.bar', {}, h('h1', {}, ...heading(), h('small', {}, String(list.length))),
       ui.nav === 'review' && list.length ? h('button', { onclick: () => api.edit(list.map((g) => g.id), { confirmed: true }) }, 'Tout garder') : null,
@@ -318,12 +318,16 @@ function clickCard(e, id) {
   if (e.shiftKey) { const a = Math.max(0, ui.order.indexOf(ui.anchor || ui.detail)), b = ui.order.indexOf(id); for (const x of ui.order.slice(Math.min(a, b), Math.max(a, b) + 1)) ui.selected.add(x); return renderNow(); }
   if (ui.selected.size) ui.selected.clear();
   ui.anchor = id;
-  // Mise à jour ciblée : redessiner la grille ici ferait perdre le double-clic.
-  ui.detail = id;
   for (const c of $$('.card')) { c.classList.toggle('current', c.dataset.id === id); c.classList.remove('selected'); }
-  renderDetail(); renderSelection(); backdrop();
+  renderSelection();
+  // Ouvrir la fiche décale la grille : on attend de savoir si c'est un double-clic.
+  clearTimeout(clickTimer);
+  const open = () => { ui.detail = id; renderDetail(); backdrop(); };
+  if (ui.detail) open(); else clickTimer = setTimeout(open, 260);
 }
+let clickTimer;
 async function launch(id, mode) {
+  clearTimeout(clickTimer);
   const g = byId(id);
   if (g.live) return toast(`${g.title} est déjà en cours.`);
   toast(`Lancement de ${g.title}`);
