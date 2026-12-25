@@ -16,7 +16,9 @@ $xbox=@(Get-AppxPackage | Where-Object { $_.InstallLocation -and (Test-Path -Lit
   $p=$_; foreach($a in @((Get-AppxPackageManifest $p).Package.Applications.Application)){
     $aumid=$p.PackageFamilyName+'!'+$a.Id
     if($apps.ContainsKey($aumid)){ @{ aumid=$aumid; name=$apps[$aumid]; pkg=$p.Name; path=$p.InstallLocation; exe=[string]$a.Executable } } } })
-@{ drives=$drives; steam=$steam; gog=$gog; ubisoft=$ubi; uninstall=$un; xbox=$xbox } | ConvertTo-Json -Depth 5 -Compress
+$ua=Get-Item 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count'
+$runs=@(foreach($p in $ua.Property){ $b=$ua.GetValue($p); if($b.Length -ge 68){ $ft=[BitConverter]::ToInt64($b,60); if($ft -gt 0){ @{ path=$p; last=([DateTimeOffset][DateTime]::FromFileTimeUtc($ft)).ToUnixTimeMilliseconds() } } } })
+@{ runs=$runs; drives=$drives; steam=$steam; gog=$gog; ubisoft=$ubi; uninstall=$un; xbox=$xbox } | ConvertTo-Json -Depth 5 -Compress
 `;
 
 function systemInfo() {

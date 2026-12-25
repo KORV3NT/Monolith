@@ -1,13 +1,42 @@
 'use strict';
-const THEMES = {
-  basalte: { name: 'Basalte', bg: '#1d2022', surface: '#282c2f', text: '#e9e6df', accent: '#f0553a' },
-  obsidienne: { name: 'Obsidienne', bg: '#000000', surface: '#141414', text: '#f2f2f2', accent: '#e8e8e8' },
-  abysse: { name: 'Abysse', bg: '#0b1f2a', surface: '#13313f', text: '#dcebf0', accent: '#45c4b0' },
-  mousse: { name: 'Mousse', bg: '#1a231c', surface: '#27342b', text: '#e6ebdc', accent: '#c9d66b' },
-  prune: { name: 'Prune', bg: '#241a26', surface: '#352739', text: '#f0e4ec', accent: '#f29bb5' },
-  cathode: { name: 'Cathode', bg: '#14160f', surface: '#20241a', text: '#e9e2b8', accent: '#ffb52e' },
-  gres: { name: 'Grès', bg: '#ddd4c5', surface: '#efe9dd', text: '#2a2622', accent: '#a83c1c' },
-  glacier: { name: 'Glacier', bg: '#d6e1e6', surface: '#eff5f7', text: '#1a2930', accent: '#17648f' },
+// Un design = une mise en page (classe CSS « d-… ») + des réglages de départ, tous modifiables ensuite.
+const DESIGNS = {
+  cinema: {
+    name: 'Cinéma', text: 'Le jeu choisi remplit l’écran, comme sur une console.',
+    set: { theme: 'nuit', titleFont: 'Unbounded', bodyFont: 'Onest', radius: 14, cardWidth: 170, gap: 18, hover: 'lift', ratio: 'portrait', bgDim: 0, bgBlur: 0, sidebar: 'left' },
+  },
+  verre: {
+    name: 'Verre', text: 'Des panneaux translucides qui flottent sur l’illustration.',
+    set: { theme: 'lagon', titleFont: 'Onest', bodyFont: 'Onest', radius: 18, cardWidth: 180, gap: 20, hover: 'glow', ratio: 'portrait', bgDim: 25, bgBlur: 6, sidebar: 'left' },
+  },
+  galerie: {
+    name: 'Galerie', text: 'Clair et aéré, grandes jaquettes, une page entière par jeu.',
+    set: { theme: 'craie', titleFont: 'Bricolage Grotesque', bodyFont: 'Onest', radius: 20, cardWidth: 216, gap: 28, hover: 'lift', ratio: 'portrait', bgDim: 0, bgBlur: 0, sidebar: 'left' },
+  },
 };
-const FONTS = ['Bahnschrift', 'Segoe UI', 'Arial', 'Candara', 'Constantia', 'Corbel', 'Cambria', 'Consolas', 'Franklin Gothic Medium', 'Georgia', 'Impact', 'Palatino Linotype', 'Sitka Text', 'Tahoma', 'Trebuchet MS', 'Verdana'];
+const THEMES = {
+  nuit: { name: 'Nuit', bg: '#07090f', surface: '#161a28', text: '#f5f6fa', accent: '#ffffff' },
+  lagon: { name: 'Lagon', bg: '#06191f', surface: '#0f2d36', text: '#eefafa', accent: '#4be3c1' },
+  craie: { name: 'Craie', bg: '#f3f4f7', surface: '#ffffff', text: '#12141c', accent: '#2f5bff' },
+  braise: { name: 'Braise', bg: '#1a0b0c', surface: '#331718', text: '#fff1ec', accent: '#ff6a3d' },
+  foret: { name: 'Forêt', bg: '#0c1a12', surface: '#183023', text: '#eef6ea', accent: '#c8ea5a' },
+  prune: { name: 'Prune', bg: '#190f1f', surface: '#2f1e39', text: '#f8ecf6', accent: '#ff9cc4' },
+  ambre: { name: 'Ambre', bg: '#17120a', surface: '#2e2514', text: '#fdf4dc', accent: '#ffc03d' },
+  sable: { name: 'Sable', bg: '#eadfce', surface: '#f8f1e5', text: '#2a2018', accent: '#c0431c' },
+};
+const FONTS = ['Onest', 'Unbounded', 'Bricolage Grotesque', 'Bahnschrift', 'Segoe UI', 'Arial', 'Candara', 'Constantia', 'Corbel', 'Cambria', 'Consolas', 'Franklin Gothic Medium', 'Georgia', 'Impact', 'Palatino Linotype', 'Trebuchet MS', 'Verdana'];
 const SOURCES = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft', riot: 'Riot', xbox: 'Xbox', battlenet: 'Battle.net', ea: 'EA', rockstar: 'Rockstar', disk: 'Trouvé sur le disque', manual: 'Ajouté à la main', autre: 'Autre' };
+// Tracés 24 x 24
+const ICONS = {
+  play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke-linejoin="round"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.500 15.400 12 20 12 20z"/>',
+  sliders: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.700"/><circle cx="8" cy="16" r="2.700"/>',
+  refresh: '<path d="M20 12a8 8 0 1 1-2.600-5.900M20 3.500V8h-4.500"/>',
+  folder: '<path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" stroke-width="2.600"/>',
+  grid: '<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/>',
+  list: '<path d="M4 6.500h16M4 12h16M4 17.500h16"/>',
+};

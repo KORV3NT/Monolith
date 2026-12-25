@@ -7,6 +7,7 @@ const path = require('node:path');
 const { Store } = require('./store');
 const { Launcher } = require('./launcher');
 const { findArt } = require('./art');
+const { readHistory, applyLauncher } = require('./history');
 const { prettyTitle, idFor } = require('./scanner');
 const { pickExe } = require('./exe-picker');
 
@@ -36,6 +37,7 @@ function createWindow() {
     if (i.type === 'keyDown' && i.key === 'F11') win.setFullScreen(!win.isFullScreen());
     if (i.type === 'keyDown' && i.key === 'F12' && !app.isPackaged) win.webContents.toggleDevTools();
   });
+  win.on('focus', () => importHistory());
   win.on('close', (e) => { if (!quitting && store.data.settings.closeToTray) { e.preventDefault(); win.hide(); } });
 }
 
@@ -46,6 +48,17 @@ function applySystemSettings() {
   let ok = true;
   if (s.shortcut) { try { ok = globalShortcut.register(s.shortcut, () => (win.isVisible() && win.isFocused() ? win.minimize() : show())); } catch { ok = false; } }
   return ok;
+}
+
+// ---------- Temps de jeu des lanceurs ----------
+
+let historyAt = 0;
+function importHistory(force) {
+  if (!force && Date.now() - historyAt < 60000) return;
+  historyAt = Date.now();
+  const found = readHistory(store.data.steamDir, store.data.epicSessions);
+  for (const g of store.data.games) if (found[g.id]) applyLauncher((store.data.stats[g.id] ||= {}), found[g.id]);
+  store.save(); pushState();
 }
 
 // ---------- Scan ----------
@@ -69,6 +82,12 @@ function startScan() {
       for (const g of games) g.addedAt = old.get(g.id)?.addedAt || now;
       store.data.games = [...games, ...kept];
       store.data.lastScan = now;
+      store.data.steamDir = m.result.steam;
+      for (const g of [...store.data.games, ...store.data.manual]) {
+        const root = `${String(g.root).toLowerCase()}\\`;
+        g.winLast = Math.max(0, ...m.result.runs.filter((r) => r.path.startsWith(root)).map((r) => r.last)) || null;
+      }
+      importHistory(true);
       store.save();
       finish({ type: 'scan-done', total: games.length, added: added.length, first: old.size === 0, ms: m.result.ms, errors: m.result.errors, cancelled });
       fetchMissingArt();
@@ -142,7 +161,7 @@ async function addPaths(paths, folder = null) {
 
 // ---------- Communication avec l'interface ----------
 
-const EDITABLE = ['title', 'folder', 'favorite', 'hidden', 'confirmed', 'exeOverride', 'args', 'cwd', 'admin', 'launchMode', 'cover', 'hero', 'notes', 'tags', 'color', 'rating'];
+const EDITABLE = ['title', 'folder', 'favorite', 'hidden', 'confirmed', 'exeOverride', 'args', 'cwd', 'admin', 'launchMode', 'cover', 'hero', 'notes', 'tags', 'extraHours'];
 const pick = async (options) => { const r = await dialog.showOpenDialog(win, options); return r.canceled ? [] : r.filePaths; };
 
 const handlers = {
@@ -153,8 +172,7 @@ const handlers = {
     const g = store.game(id);
     if (!g) return { error: 'Jeu introuvable.' };
     try { await launcher.launch(g, mode); } catch (e) { return { error: e.message }; }
-    const st = (store.data.stats[id] ||= { seconds: 0, launches: 0, last: null });
-    st.launches++; st.last = Date.now();
+    (store.data.stats[id] ||= {}).last = Date.now();
     store.save(); pushState();
     const how = store.data.settings.onLaunch;
     if (how === 'minimize') win.minimize(); else if (how === 'tray') win.hide();
@@ -227,8 +245,8 @@ else {
       openExternal: (u) => shell.openExternal(u),
       onEvent(e) {
         if (e.type === 'ended') {
-          const st = (store.data.stats[e.id] ||= { seconds: 0, launches: 0, last: null });
-          st.seconds += e.seconds; store.save();
+          if (e.seconds > 0) ((store.data.stats[e.id] ||= {}).pending ||= []).push(e.seconds);
+          store.save(); setTimeout(() => importHistory(true), 15000);
           if (store.data.settings.restoreAfter || e.failed) show();
         }
         send(e); pushState();

@@ -273,11 +273,17 @@ async function walk(starts, known, opts, onFind, onProgress) {
 
 // ---------- Orchestration ----------
 
+// Windows note (en ROT13) la date du dernier lancement des programmes ouverts depuis l'Explorateur.
+function windowsRuns(runs) {
+  const rot = (s) => s.replace(/[a-z]/gi, (c) => String.fromCharCode(((c.charCodeAt(0) & 31) + 12) % 26 + (c.charCodeAt(0) & 96) + 1));
+  return runs.map((r) => ({ path: rot(r.path).toLowerCase(), last: r.last })).filter((r) => /^[a-z]:.*\.exe$/.test(r.path));
+}
+
 async function scan(opts = {}, emit = () => {}) {
   const t0 = Date.now();
   emit({ type: 'status', text: 'Lecture des lanceurs installés…' });
   const info = await systemInfo();
-  for (const k of ['drives', 'gog', 'ubisoft', 'uninstall', 'xbox']) info[k] = Array.isArray(info[k]) ? info[k] : info[k] ? [info[k]] : [];
+  for (const k of ['drives', 'gog', 'ubisoft', 'uninstall', 'xbox', 'runs']) info[k] = Array.isArray(info[k]) ? info[k] : info[k] ? [info[k]] : [];
   const errors = [];
   const safe = async (name, fn) => { try { return await fn(); } catch (e) { errors.push(`${name} : ${e.message}`); return []; } };
 
@@ -320,10 +326,10 @@ async function scan(opts = {}, emit = () => {}) {
     }, (n, dir) => emit({ type: 'progress', count: n, dir }));
   }
   for (const g of games) if (g.kind === 'tool') g.confidence = 'low';
-  return { games, errors, drives: info.drives, dirs, ms: Date.now() - t0, cancelled: !!opts.isCancelled?.() };
+  return { games, errors, steam: info.steam ? clean(info.steam) : null, runs: windowsRuns(info.runs), drives: info.drives, dirs, ms: Date.now() - t0, cancelled: !!opts.isCancelled?.() };
 }
 
-module.exports = { scan, prettyTitle, signals, gameRoot, clean, idFor };
+module.exports = { scan, windowsRuns, prettyTitle, signals, gameRoot, clean, idFor };
 
 // Exécution dans un thread séparé, pour garder l'interface fluide.
 const { parentPort, workerData, isMainThread } = require('node:worker_threads');
