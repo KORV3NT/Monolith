@@ -9,7 +9,7 @@ const DEFAULT_SETTINGS = {
   view: 'grid', ratio: 'portrait', cardWidth: 170, gap: 18, radius: 14, showTitles: true, showSource: true, hover: 'lift',
   sidebar: 'left', showHero: true, showClock: false, foldersFirst: true,
   background: null, bgBlur: 0, bgDim: 0, gameBackdrop: true, animations: true, customCss: '',
-  sort: 'title', sortDir: 1, sorts: {},
+  sort: 'title', sortDir: 1, sorts: {}, collapsed: [],
   onLaunch: 'minimize', restoreAfter: true, closeToTray: false, autostart: false, startFullscreen: false, shortcut: '',
   onlineArt: true, scanOnStart: true, ownedGames: true, show: 'installed', removable: false, scanPaths: [], excluded: [],
 };

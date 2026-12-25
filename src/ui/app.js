@@ -79,6 +79,11 @@ const baseSort = (v) => ({ by: S.settings.sort, dir: S.settings.sortDir, group: 
 const sorting = () => ({ ...baseSort(sortView()), ...S.settings.sorts[sortView()] });
 const setSorting = (patch) => { setSetting('sorts', { ...S.settings.sorts, [sortView()]: { ...sorting(), ...patch } }, false); renderNow(); };
 
+// Sections repliées, retenues par regroupement : « source:Steam ». Une recherche les ouvre toutes.
+const groupKey = (name) => `${sorting().group}:${name}`;
+const isCollapsed = (name) => !ui.q && !!name && S.settings.collapsed.includes(groupKey(name));
+const setCollapsed = (names, closed) => { const keys = new Set(names.map(groupKey)); setSetting('collapsed', [...S.settings.collapsed.filter((k) => !keys.has(k)), ...(closed ? keys : [])], false); renderNow(); };
+
 function currentGames() {
   const [kind, arg] = ui.nav.split(':');
   const q = plain(ui.q).split(/\s+/).filter(Boolean);
@@ -333,7 +338,8 @@ function emptyState(others = 0) {
 function renderMain() {
   const s = S.settings, order = sorting(), groups = groupGames(currentGames(), order.group), list = groups.flatMap((x) => x.games), every = withAll(currentGames), missing = every.filter((g) => g.missing).length;
   const filterable = S.owned.length && !['review', 'hidden'].includes(ui.nav), others = filterable ? every.length - list.length : 0;
-  ui.order = list.map((g) => g.id);
+  ui.order = groups.filter((x) => !isCollapsed(x.name)).flatMap((x) => x.games).map((g) => g.id);
+  const names = groups.map((x) => x.name).filter(Boolean), anyOpen = names.some((n) => !isCollapsed(n));
   const folderId = ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null;
   const folders = ui.q ? [] : folderId ? subfolders(folderId) : ui.nav === 'library' && s.foldersFirst ? subfolders(null) : [];
   const last = s.showHero && !isCinema() && !ui.q && ui.nav === 'library' && games().filter((g) => visible(g) && !g.missing && g.last).sort((a, b) => b.last - a.last)[0];
@@ -347,10 +353,11 @@ function renderMain() {
       folderId || ui.nav === 'library' ? h('button', { 'data-key': 'new-folder', onclick: () => newFolder(folderId) }, icon('folder'), folderId ? 'Nouveau sous-dossier' : 'Nouveau dossier') : null,
       h('button.sort', { 'data-key': 'sort', 'aria-haspopup': 'dialog', 'aria-expanded': String(!$('#sort-panel').hidden), onclick: toggleSortPanel }, h('span', {}, 'Trier par ', h('b', {}, SORTS[order.by].name), order.group !== 'none' && [', regroupé par ', h('b', {}, GROUPS[order.group].name.toLowerCase())]), icon('down')),
       h('button', { 'data-key': 'dir', title: 'Cliquer pour inverser l’ordre', onclick: () => setSorting({ dir: -order.dir }) }, icon('order'), SORTS[order.by].orders[order.dir > 0 ? 0 : 1]),
+      names.length > 1 && !ui.q ? h('button', { 'data-key': 'fold-all', onclick: () => setCollapsed(names, anyOpen) }, anyOpen ? 'Tout replier' : 'Tout déplier') : null,
       h('div.seg', { role: 'group', 'aria-label': 'Affichage' }, [['grid', 'Grille'], ['list', 'Liste']].map(([v, n]) => h('button', { 'data-key': `view-${v}`, 'aria-pressed': String(s.view === v), onclick: () => setSetting('view', v) }, icon(v), n))))),
     ui.nav === 'review' && list.length ? h('p.empty-hint', { vars: { 'padding': '0 0 16px' } }, 'Ces programmes ressemblent à des jeux sans certitude. Clic droit pour les garder ou les masquer.') : null,
     folders.length && h('div.grid', {}, folders.map(folderTile)),
-    ...(list.length ? groups.flatMap((x) => [x.name && h('h2.group', {}, x.name, h('small', {}, String(x.games.length))), h('div.grid', { class: `${s.view === 'list' ? 'list' : ''} ${showing() === 'all' ? 'mixed' : ''}` }, x.games.map(card))]) : [!folders.length && emptyState(others)]),
+    ...(list.length ? groups.flatMap((x) => [x.name && h('h2.group', {}, h('button', { 'data-key': `group-of-${x.name}`, 'aria-expanded': String(!isCollapsed(x.name)), onclick: () => setCollapsed([x.name], !isCollapsed(x.name)) }, icon('down'), x.name, h('small', {}, String(x.games.length)))), !isCollapsed(x.name) && h('div.grid', { class: `${s.view === 'list' ? 'list' : ''} ${showing() === 'all' ? 'mixed' : ''}` }, x.games.map(card))]) : [!folders.length && emptyState(others)]),
     ui.q && list.length && others ? h('button.more', { onclick: () => setSetting('show', 'all') }, `Voir aussi ${others} résultat${others > 1 ? 's' : ''} ${s.show === 'missing' ? 'parmi tes jeux installés' : 'parmi tes jeux non installés'}`) : null,
   ].filter(Boolean));
 }

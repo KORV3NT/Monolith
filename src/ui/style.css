@@ -112,7 +112,14 @@ h1, h2, h3 { font-family: var(--title-font), Onest, sans-serif; line-height: 1.1
 .sort svg.i { width: 18px; height: 18px; }
 .group { font-size: 21px; margin: 34px 0 16px; }
 .bar + .group { margin-top: 6px; }
-.group small { font: 500 15px var(--body-font), Onest; color: var(--muted); margin-left: 9px; letter-spacing: 0; }
+.group button { min-height: 0; padding: 6px 14px 6px 6px; margin-left: -8px; gap: 8px; background: none; font: inherit; letter-spacing: inherit; }
+.group button:hover { background: var(--soft); }
+.group svg.i { width: 24px; height: 24px; }
+.anim .group svg.i { transition: transform .18s ease-out; }
+.group button[aria-expanded=false] svg.i { transform: rotate(-90deg); }
+.group:has([aria-expanded=false]) { margin-bottom: 0; }
+.group:has([aria-expanded=false]) + .group { margin-top: 10px; }
+.group small { font: 500 15px var(--body-font), Onest; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
 #sort-panel { position: fixed; z-index: 30; width: min(440px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 6px 20px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: calc(var(--r-ctl) + 6px); box-shadow: 0 18px 54px #0008; }
 #sort-panel h3 { font-size: 15px; margin: 16px 0 10px; }
 #sort-panel .setting { margin-top: 14px; grid-template-columns: 1fr auto; }
