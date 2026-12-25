@@ -116,7 +116,6 @@ h1, h2, h3 { font-family: var(--title-font), Onest, sans-serif; line-height: 1.1
 .anim .mixed .missing .art > * { transition: filter .2s; }
 .mixed .missing:is(:hover, :focus-visible, .current) .art > * { filter: none; }
 .more { margin-top: 28px; }
-.hint { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; margin-bottom: 24px; padding: 12px 12px 12px 20px; background: var(--soft); border-radius: calc(var(--r-ctl) + 4px); }
 .seg { display: flex; padding: 4px; gap: 2px; background: var(--soft); border-radius: var(--r-ctl); }
 .seg button { min-height: calc(var(--ctl) - 8px); padding: 0 13px; background: none; border-radius: calc(var(--r-ctl) - 4px); }
 .seg button:hover { background: var(--soft); }

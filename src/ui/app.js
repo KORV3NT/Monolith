@@ -338,8 +338,6 @@ function renderMain() {
   const filterable = S.owned.length && !['review', 'hidden'].includes(ui.nav), others = filterable ? every.length - list.length : 0;
   ui.order = list.map((g) => g.id);
   const folderId = ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null;
-  // Sans clé, la liste des jeux non installés est incomplète : on le dit là où ça se voit.
-  const needsKey = S.settings.ownedGames && S.steamDir && !S.hasSteamKey && filterable && s.show !== 'installed' && !ui.q && ['library', 'all', 'never', 'source:steam'].includes(ui.nav);
   const folders = ui.q ? [] : folderId ? subfolders(folderId) : ui.nav === 'library' && s.foldersFirst ? subfolders(null) : [];
   const last = s.showHero && !isCinema() && !ui.q && ui.nav === 'library' && games().filter((g) => visible(g) && !g.missing && g.last).sort((a, b) => b.last - a.last)[0];
   const save = (k) => (e) => setSetting(k, e.target.value);
@@ -355,7 +353,6 @@ function renderMain() {
       h('button', { 'data-key': 'dir', title: 'Cliquer pour inverser l’ordre', onclick: () => setSetting('sortDir', -s.sortDir) }, icon('order'), (ORDERS[s.sort] || ORDERS.title)[s.sortDir > 0 ? 0 : 1]),
       h('div.seg', { role: 'group', 'aria-label': 'Affichage' }, [['grid', 'Grille'], ['list', 'Liste']].map(([v, n]) => h('button', { 'data-key': `view-${v}`, 'aria-pressed': String(s.view === v), onclick: () => setSetting('view', v) }, icon(v), n))))),
     ui.nav === 'review' && list.length ? h('p.empty-hint', { vars: { 'padding': '0 0 16px' } }, 'Ces programmes ressemblent à des jeux sans certitude. Clic droit pour les garder ou les masquer.') : null,
-    needsKey && h('div.hint', {}, h('span', {}, h('b', {}, 'Tes jeux Steam non installés manquent ici.'), ' Steam demande une clé gratuite pour donner ta liste.'), h('button.primary', { 'data-key': 'add-key', onclick: () => { ui.tab = 'accounts'; drawSettings(); $('#settings').showModal(); $('#steam-form input')?.scrollIntoView({ block: 'center' }); } }, 'Ajouter ma clé')),
     folders.length && h('div.grid', {}, folders.map(folderTile)),
     list.length ? h('div.grid', { class: `${s.view === 'list' ? 'list' : ''} ${showing() === 'all' ? 'mixed' : ''}` }, list.map(card)) : !folders.length && emptyState(others),
     ui.q && list.length && others ? h('button.more', { onclick: () => setSetting('show', 'all') }, `Voir aussi ${others} résultat${others > 1 ? 's' : ''} ${s.show === 'missing' ? 'parmi tes jeux installés' : 'parmi tes jeux non installés'}`) : null,
