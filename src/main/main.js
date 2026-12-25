@@ -169,7 +169,7 @@ async function addPaths(paths, folder = null) {
 
 // ---------- Communication avec l'interface ----------
 
-const EDITABLE = ['title', 'folder', 'favorite', 'hidden', 'confirmed', 'exeOverride', 'args', 'cwd', 'admin', 'launchMode', 'cover', 'hero', 'notes', 'tags', 'extraHours'];
+const EDITABLE = ['title', 'folder', 'favorite', 'hidden', 'confirmed', 'exeOverride', 'args', 'cwd', 'admin', 'launchMode', 'cover', 'hero', 'notes', 'tags', 'extraHours', 'color'];
 const pick = async (options) => { const r = await dialog.showOpenDialog(win, options); return r.canceled ? [] : r.filePaths; };
 
 const handlers = {

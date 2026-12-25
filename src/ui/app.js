@@ -95,7 +95,22 @@ function ago(t) {
   return d <= 0 ? 'Aujourd’hui' : d === 1 ? 'Hier' : d < 31 ? `Il y a ${d} jours` : new Date(t).toLocaleDateString('fr-FR');
 }
 const hue = (s) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
-const slab = (g) => h('div.slab', { vars: { '--h': hue(g.title) } }, g.title);
+// Dégradé d'un jeu sans image : couleur choisie par l'utilisateur, sinon dérivée du titre.
+function slabVars(g) {
+  if (!/^#[0-9a-f]{6}$/i.test(g.color || '')) { const n = hue(g.title); return { '--c1': `hsl(${n + 40} 55% 46%)`, '--c2': `hsl(${n} 48% 24%)`, '--ct': '#ffffff' }; }
+  const dark = `#${[1, 3, 5].map((i) => Math.round(parseInt(g.color.slice(i, i + 2), 16) * 0.6).toString(16).padStart(2, '0')).join('')}`;
+  return { '--c1': g.color, '--c2': dark, '--ct': luminance(dark) > 0.25 ? '#10131c' : '#ffffff' };
+}
+const slab = (g) => h('div.slab', { vars: slabVars(g), 'data-slab': g.id }, g.title);
+const hasCover = (g) => !!(g.cover || g.art?.cover || g.art?.header);
+const hasHero = (g) => !!(g.hero || g.art?.hero);
+// Aperçu immédiat pendant le choix, sans redessiner (le sélecteur de couleur se fermerait).
+function previewColor(id, color) {
+  S.edits[id] = { ...S.edits[id], color }; cache = null;
+  const vars = slabVars(byId(id));
+  for (const el of $$(`[data-slab="${CSS.escape(id)}"]`)) for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
+  backdrop();
+}
 function picture(g, wide) {
   const a = g.art || {};
   const src = wide ? g.hero || a.hero || a.header || g.cover : g.cover || (S.settings.ratio === 'landscape' || S.settings.view === 'list' ? a.header || a.hero || a.cover : a.cover || a.header);
@@ -126,12 +141,13 @@ function applySettings() {
 }
 function backdrop() {
   const g = S.settings.gameBackdrop && spotlight();
-  const src = (g && (g.hero || g.art?.hero)) || S.settings.background || '';
-  const box = $('#backdrop');
-  if (box.dataset.src === src) return;
+  const src = (g && (g.hero || g.art?.hero)) || S.settings.background || (g ? `slab:${g.id}` : '');
+  const box = $('#backdrop'), plainColor = src.startsWith('slab:');
+  if (box.dataset.src === src) { if (plainColor) for (const [k, v] of Object.entries(slabVars(g))) box.lastElementChild?.style.setProperty(k, v); return; }
   box.dataset.src = src;
   const old = [...box.children];
   if (!src) return box.replaceChildren();
+  if (plainColor) { box.append(h('div.plain', { vars: slabVars(g) })); setTimeout(() => old.forEach((x) => x.remove()), 520); return; }
   // La nouvelle image n'apparaît qu'une fois chargée, par-dessus l'ancienne.
   const img = new Image(), done = () => { if (box.dataset.src !== src) return; box.append(h('div', { style: `background-image:url("${img.src}")` })); setTimeout(() => old.forEach((x) => x.remove()), 520); };
   img.onload = done; img.src = fileUrl(src);
@@ -142,6 +158,33 @@ function spotlight() {
   return (ui.detail && byId(ui.detail)) || list.filter((g) => g.last).sort((a, b) => b.last - a.last)[0] || list.find((g) => g.art?.hero) || list[0] || null;
 }
 const isCinema = () => document.body.classList.contains('d-cinema');
+const isGalerie = () => document.body.classList.contains('d-galerie');
+
+// Cinéma : la bannière se replie à mesure qu'on descend. La liste occupe toute la hauteur et passe
+// dessous (elle est découpée), donc rien ne saute : bannière et jeux bougent à la même vitesse.
+const SPOT_MIN = 84;
+const spotFull = () => Math.max(250, innerHeight * 0.41);
+function layoutSpot() {
+  const spot = $('#spot'), nav = $('#sidebar'), main = $('#main');
+  if (!isCinema()) { for (const el of [spot, nav, main, $('#backdrop')]) for (const k of ['height', 'top', 'padding-top', 'scroll-padding-top', 'clip-path', 'opacity']) el.style.removeProperty(k); return; }
+  const full = spotFull(), p = Math.min(1, Math.max(0, main.scrollTop / (full - SPOT_MIN))), height = full - (full - SPOT_MIN) * p, navH = nav.offsetHeight;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const title = $('h1', spot), logo = $('img', spot), meta = $('p', spot), row = $('.row', spot);
+  const tw = title?.offsetWidth || 0, th = title?.offsetHeight || 1;
+  spot.style.height = nav.style.top = `${height}px`;
+  main.style.paddingTop = `${full + navH + 8}px`; main.style.scrollPaddingTop = `${SPOT_MIN + navH + 16}px`;
+  main.style.clipPath = `inset(${height + navH}px 0 0 0)`;
+  $('#backdrop').style.opacity = 1 - p * 0.65;
+  if (!title) return;
+  // D'abord les boutons glissent à droite du titre, puis le titre descend à leur hauteur.
+  const small = Math.min(1, (th > 90 ? 54 : 34) / th), late = Math.max(0, p * 2 - 1), swap = title.classList.contains('late'), scale = swap ? small : lerp(1, small, p);
+  title.style.transform = `translateY(${-lerp(138, (SPOT_MIN - th * small) / 2, late)}px) scale(${scale})`;
+  title.style.opacity = swap ? late : 1;
+  // Un logo réduit devient illisible : il laisse la place au nom du jeu.
+  if (logo) { logo.style.transform = `translateY(-138px) scale(${lerp(1, 0.6, p)})`; logo.style.opacity = Math.max(0, 1 - p * 1.9); }
+  meta.style.opacity = Math.max(0, 1 - p * 3);
+  row.style.transform = `translate(${Math.min(1, p * 2) * (tw * scale + 26)}px, ${-lerp(24, 18, p)}px) scale(${lerp(1, 0.83, p)})`;
+}
 
 // ---------- Rendu ----------
 
@@ -173,10 +216,17 @@ function renderNow() {
   keepFocus($('#detail'), renderDetail);
   renderSelection();
   backdrop();
+  layoutSpot();
   $('#btn-scan').disabled = S.scanning;
 }
 
-function go(nav) { ui.nav = nav; ui.q = ''; $('#search').value = ''; ui.selected.clear(); renderNow(); $('#main').scrollTop = 0; }
+function go(nav) {
+  // Dans Cinéma, une bannière déjà repliée le reste quand on change d'onglet.
+  const keep = isCinema() ? Math.min($('#main').scrollTop, spotFull() - SPOT_MIN) : 0;
+  if (isGalerie()) { ui.detail = null; ui.sheet = false; }
+  ui.nav = nav; ui.q = ''; $('#search').value = ''; ui.selected.clear(); renderNow();
+  $('#main').scrollTop = keep; layoutSpot();
+}
 
 function navButton(nav, label, count, extra = {}) {
   return h('button.nav', { 'data-key': `nav-${nav}`, 'aria-current': String(ui.nav === nav && !ui.q), onclick: () => go(nav), ...extra.props }, extra.lead, h('span', { title: label }, label), h('small', {}, String(count)));
@@ -274,12 +324,12 @@ function renderMain() {
   const last = s.showHero && !isCinema() && !ui.q && ui.nav === 'library' && games().filter((g) => visible(g) && g.last).sort((a, b) => b.last - a.last)[0];
   const save = (k) => (e) => setSetting(k, e.target.value);
   $('#main').replaceChildren(...[
-    last && h('section.hero', { vars: { '--h': hue(last.title) } }, (last.hero || last.art?.hero || last.art?.header) && picture(last, true),
+    last && h('section.hero', hasHero(last) || last.art?.header ? {} : { vars: slabVars(last), 'data-slab': last.id }, (hasHero(last) || last.art?.header) && picture(last, true),
       h('div', {}, !(last.art?.titled && !last.hero) && h('h1', {}, last.title), h('p', {}, `${ago(last.last)}${last.seconds ? `, ${duration(last.seconds)} de jeu` : ''}`), h('button.primary.big', { 'data-key': 'hero-play', onclick: () => launch(last.id) }, icon('play'), last.live ? 'En cours' : 'Reprendre'))),
     h('div.bar', {}, h('h1', {}, ...heading(), h('small', {}, String(list.length))),
       ui.nav === 'review' && list.length ? h('button', { onclick: () => api.edit(list.map((g) => g.id), { confirmed: true }) }, 'Tout garder') : null,
       folderId || ui.nav === 'library' ? iconButton('folder', 'Nouveau dossier', () => newFolder(folderId)) : null,
-      list.length > 1 && iconButton('dice', 'Choisir un jeu au hasard', () => { const g = list[Math.floor(Math.random() * list.length)]; openDetail(g.id, !isCinema()); $(`[data-id="${CSS.escape(g.id)}"]`)?.scrollIntoView({ block: 'center' }); }),
+      list.length > 1 && iconButton('dice', 'Choisir un jeu au hasard', () => { const g = list[Math.floor(Math.random() * list.length)]; openDetail(g.id); $(`[data-id="${CSS.escape(g.id)}"]`)?.scrollIntoView({ block: 'center' }); }),
       h('select', { 'data-key': 'sort', 'aria-label': 'Trier par', onchange: save('sort') }, Object.entries(SORTS).map(([k, [n]]) => h('option', { value: k, selected: s.sort === k }, n))),
       h('button.icon', { 'data-key': 'dir', 'aria-label': 'Inverser l’ordre', title: 'Inverser l’ordre', onclick: () => setSetting('sortDir', -s.sortDir) }, s.sortDir > 0 ? '↓' : '↑'),
       iconButton(s.view === 'grid' ? 'list' : 'grid', s.view === 'grid' ? 'Afficher en liste' : 'Afficher en grille', () => setSetting('view', s.view === 'grid' ? 'list' : 'grid'), { 'data-key': 'view' })),
@@ -299,13 +349,13 @@ function renderSpot() {
   const box = $('#spot'), g = isCinema() && spotlight();
   if (!g) return box.replaceChildren();
   const info = [SOURCES[g.source], g.seconds ? `${duration(g.seconds)} de jeu` : null, g.last ? `Dernière partie : ${ago(g.last).toLowerCase()}` : null].filter(Boolean);
-  const title = () => h('h1', {}, g.title);
+  const title = (late) => h('h1.title', { class: late ? 'late' : '' }, g.title);
   box.replaceChildren(...[
-    g.art?.titled && !g.hero ? null : g.art?.logo && !g.hero ? h('img', { src: fileUrl(g.art.logo), alt: g.title, draggable: false, onerror: (e) => e.target.replaceWith(title()) }) : title(),
+    g.art?.titled && !g.hero ? title(true) : g.art?.logo && !g.hero ? [h('img', { src: fileUrl(g.art.logo), alt: '', draggable: false, onload: () => layoutSpot(), onerror: (e) => { e.target.remove(); $('#spot h1')?.classList.remove('late'); layoutSpot(); } }), title(true)] : title(),
     h('p', {}, info.join('  ·  ')),
     h('div.row', {}, h('button.primary.big', { 'data-key': 's-play', onclick: () => launch(g.id) }, icon('play'), g.live ? 'En cours' : 'Jouer'),
       iconButton('heart', g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', () => api.edit([g.id], { favorite: g.favorite ? null : true }), { cls: '.big', 'data-key': 's-fav', 'aria-pressed': String(!!g.favorite) }),
-      iconButton('sliders', 'Personnaliser ce jeu', () => openDetail(g.id), { cls: '.big', 'data-key': 's-set' }))].filter(Boolean));
+      iconButton('sliders', ui.sheet ? 'Fermer la fiche' : 'Afficher la fiche', () => (ui.sheet ? closeSheet() : openDetail(g.id)), { cls: '.big', 'data-key': 's-set' }))].flat().filter(Boolean));
 }
 
 function renderDetail() {
@@ -329,6 +379,10 @@ function renderDetail() {
         iconButton('heart', g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', () => edit({ favorite: g.favorite ? null : true }), { cls: '.big', 'data-key': 'd-fav', 'aria-pressed': String(!!g.favorite) })),
       g.note && h('p.note', {}, g.note),
       h('dl', {}, ...[['Temps de jeu', timeOf(g)], ['Dernière partie', lastOf(g)]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
+      !(hasCover(g) && hasHero(g)) && h('div.colorpick', {}, h('span', {}, hasCover(g) ? 'Couleur de fond, sans bannière' : 'Couleur, sans jaquette'),
+        h('div', {}, GAME_COLORS.map((c) => h('button', { 'data-key': `d-c${c}`, 'aria-label': `Couleur ${c}`, 'aria-pressed': String(g.color === c), vars: { '--c': c }, onclick: () => { previewColor(g.id, c); edit({ color: c }); } })),
+          h('label', { title: 'Choisir n’importe quelle couleur' }, icon('plus'), h('input', { type: 'color', 'data-key': 'd-color', 'aria-label': 'Couleur personnalisée', value: g.color || '#5b6cff', oninput: (e) => previewColor(g.id, e.target.value), onchange: (e) => edit({ color: e.target.value }) })),
+          g.color && h('button.reset', { onclick: () => edit({ color: null }) }, 'Rétablir'))),
       section('Rangement',
         field('Titre', h('input', text('title'))),
         field('Dossier', h('select', { 'data-key': 'd-folder', onchange: (e) => edit({ folder: e.target.value || null }) }, folderOptions(g.folder))),
@@ -370,8 +424,10 @@ function clickCard(e, id) {
   renderSelection();
   // Ouvrir la fiche décale la grille : on attend de savoir si c'est un double-clic.
   clearTimeout(clickTimer);
-  const open = () => { ui.detail = id; ui.sheet = !isCinema() || ui.sheet; renderSpot(); renderDetail(); backdrop(); };
-  if (ui.sheet || isCinema()) open(); else clickTimer = setTimeout(open, 260);
+  const open = () => { ui.detail = id; ui.sheet = true; renderDetail(); renderSpot(); backdrop(); layoutSpot(); };
+  if (ui.sheet) return open();
+  if (isCinema()) { ui.detail = id; renderSpot(); backdrop(); layoutSpot(); } // l'illustration change tout de suite
+  clickTimer = setTimeout(open, 260);
 }
 let clickTimer;
 async function launch(id, mode) {
@@ -387,6 +443,7 @@ function moveTo(ids, folder) {
   const name = folder ? S.folders.find((f) => f.id === folder)?.name : 'la bibliothèque';
   toast(`${ids.length > 1 ? `${ids.length} jeux déplacés` : 'Jeu déplacé'} dans ${name}.`);
 }
+const GAME_COLORS = ['#e5383b', '#f3722c', '#f9b233', '#4caf50', '#14a89a', '#2f80ed', '#7b4dff', '#e94b9c', '#6b7280', '#1c2030'];
 const FOLDER_COLORS = ['#f0553a', '#e0a33a', '#8fae4a', '#45b09c', '#4f8fc4', '#a27bc7', '#d77a9a', '#9a978f'];
 async function newFolder(parent, gameIds) {
   const r = await ask({ title: 'Nouveau dossier', value: '', color: FOLDER_COLORS[S.folders.length % FOLDER_COLORS.length], ok: 'Créer' });
@@ -625,7 +682,9 @@ api.on((e) => {
 });
 for (const b of $$('[data-icon]')) b.append(icon(b.dataset.icon), h('span.label', {}, b.title));
 $('#sidebar').addEventListener('wheel', (e) => { if (isCinema()) $('#sidebar').scrollLeft += e.deltaY; }, { passive: true });
-$('#search').addEventListener('input', (e) => { ui.q = e.target.value.trim(); render(); });
+$('#search').addEventListener('input', (e) => { ui.q = e.target.value.trim(); if (isGalerie()) { ui.detail = null; ui.sheet = false; } render(); });
+$('#main').addEventListener('scroll', layoutSpot, { passive: true });
+addEventListener('resize', () => layoutSpot());
 $('#btn-add').addEventListener('click', addMenu);
 $('#btn-scan').addEventListener('click', () => api.scan());
 $('#btn-settings').addEventListener('click', () => { drawSettings(); $('#settings').showModal(); });
