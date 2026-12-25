@@ -1,5 +1,6 @@
 'use strict';
-// Jaquettes manquantes : catalogue Epic local, puis recherche publique du magasin Steam (titre du jeu uniquement).
+// Images manquantes : catalogue Epic local, magasin Steam, puis base publique de GOG, qui couvre tous les launchers.
+// Seul le titre ou l'identifiant du jeu est envoyé.
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -28,13 +29,51 @@ async function steamSearch(fetch, title) {
   return items.find((i) => norm(i.name) === n) || items.find((i) => n.length >= 6 && norm(i.name).startsWith(n)) || null;
 }
 
+// ---------- Base de GOG (GamesDB) ----------
+
+const GAMESDB = 'https://gamesdb.gog.com';
+// Titres locaux qui diffèrent du nom du jeu.
+const ALIASES = { minecraftlauncher: 'Minecraft: Java Edition' };
+
+// Identifiant du jeu chez son launcher : la correspondance la plus sûre.
+function releaseOf(game, steamId) {
+  if (game.bnet) return ['battlenet', game.bnet.uid];
+  const [, source, id] = game.id?.match(/^(riot|epic|gog)-(.+?)(?:-live)?$/) || [];
+  if (source) return [source, id];
+  return steamId ? ['steam', steamId] : null;
+}
+
+async function gamesDb(fetch, url) {
+  const r = await fetch(`${GAMESDB}${url}`, { signal: AbortSignal.timeout(15000) }).catch(() => null);
+  return r?.ok ? r.json().catch(() => null) : null;
+}
+
+// Leur « logo » n'est qu'une copie de la jaquette : on ne prend que la jaquette et le fond.
+const images = (g) => {
+  const url = (i) => i?.url_format?.replace('{formatter}', '').replace('{ext}', 'jpg') || null;
+  return g ? { cover: url(g.vertical_cover), hero: url(g.background) } : {};
+};
+
+async function gogImages(fetch, game, steamId) {
+  const release = releaseOf(game, steamId);
+  const exact = release ? images((await gamesDb(fetch, `/platforms/${release[0]}/external_releases/${encodeURIComponent(release[1])}`))?.game) : {};
+  if (exact.cover && exact.hero) return exact;
+  // Rien ou fiche incomplète : recherche par titre, en exigeant le même nom.
+  const title = ALIASES[norm(game.title)] || game.title;
+  const items = (await gamesDb(fetch, `/games?title=${encodeURIComponent(title)}`))?.items || [];
+  const same = items.filter((i) => i.type === 'game' && Object.values(i.title || {}).some((t) => norm(t) === norm(title)));
+  const found = images(same.find((i) => i.background && i.vertical_cover) || same[0]);
+  return { cover: exact.cover || found.cover, hero: exact.hero || found.hero };
+}
+
 async function findArt(fetch, game, dir) {
   const art = { ...(game.art || {}) };
   if (game.artUrls) {
     art.cover ||= await download(fetch, game.artUrls.cover, dir);
   }
+  let hit = null;
   if (!art.cover || !art.hero || !art.logo) {
-    const hit = game.appid ? { id: game.appid } : await steamSearch(fetch, game.title);
+    hit = game.appid ? { id: game.appid } : await steamSearch(fetch, game.title);
     if (hit) {
       art.cover ||= await download(fetch, `${CDN}/${hit.id}/library_600x900.jpg`, dir);
       art.hero ||= await download(fetch, `${CDN}/${hit.id}/library_hero.jpg`, dir);
@@ -42,9 +81,14 @@ async function findArt(fetch, game, dir) {
       art.logo ||= await download(fetch, `${CDN}/${hit.id}/logo.png`, dir);
     }
   }
+  if (!art.cover || !art.hero) {
+    const gog = await gogImages(fetch, game, hit?.id);
+    art.cover ||= await download(fetch, gog.cover, dir);
+    art.hero ||= await download(fetch, gog.hero, dir);
+  }
   // Bannière Epic en dernier recours : elle contient déjà le logo du jeu.
   if (!art.hero && game.artUrls) { art.hero = await download(fetch, game.artUrls.hero, dir); art.titled = !!art.hero; }
   return art;
 }
 
-module.exports = { findArt };
+module.exports = { findArt, releaseOf };

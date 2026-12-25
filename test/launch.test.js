@@ -43,3 +43,11 @@ test('mode automatique', async () => {
   assert.equal(await chooseMode({ source: 'epic', uri: 'x', exe, launchMode: 'direct' }, true), 'direct');
   assert.equal(await chooseMode({ source: 'disk', uri: null, exe }, true), 'direct');
 });
+test('identifie un jeu pour chercher ses images', () => {
+  const { releaseOf } = require('../src/main/art');
+  assert.deepEqual(releaseOf({ id: 'battlenet-1', bnet: { uid: 'wowf' } }), ['battlenet', 'wowf']);
+  assert.deepEqual(releaseOf({ id: 'riot-league_of_legends-live' }), ['riot', 'league_of_legends']);
+  assert.deepEqual(releaseOf({ id: 'epic-Sugar' }), ['epic', 'Sugar']);
+  assert.deepEqual(releaseOf({ id: 'disk-1' }, 3527290), ['steam', 3527290]);
+  assert.equal(releaseOf({ id: 'disk-1' }), null);
+});

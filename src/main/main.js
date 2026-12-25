@@ -77,7 +77,7 @@ function startScan() {
         const before = old.get(g.id);
         g.artTried = before?.artTried; g.artVersion = before?.artVersion;
         g.art = mergeArt(before?.art, g.art);
-        if (g.source === 'epic' && g.artVersion !== ART_VERSION) delete g.art.hero; // ancienne bannière avec logo incrusté
+        if (g.source === 'epic' && g.artVersion !== ART_VERSION && g.art.titled) { delete g.art.hero; delete g.art.titled; } // ancienne bannière avec logo incrusté
       }
       const found = new Set(games.map((g) => g.id));
       const present = new Set(drives.map((d) => d.id.toLowerCase()));
@@ -107,7 +107,7 @@ function startScan() {
   send({ type: 'scan-start' });
 }
 
-const ART_VERSION = 2; // à augmenter pour relancer la recherche d'images de tous les jeux
+const ART_VERSION = 3; // à augmenter pour relancer la recherche d'images de tous les jeux
 
 function mergeArt(previous = {}, fresh = {}) {
   const out = { ...previous };

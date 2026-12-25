@@ -599,7 +599,7 @@ const TABS = {
     row('Raccourci global', h('input', { value: S.settings.shortcut, placeholder: 'Clique, puis tape', readonly: true, onkeydown: shortcutKey }), 'Affiche Monolith depuis n’importe où. Suppr pour effacer.')]],
   scan: ['Scan', () => [
     h('p.path', {}, S.lastScan ? `Dernier scan : ${new Date(S.lastScan).toLocaleString('fr-FR')}` : 'Aucun scan pour l’instant.'),
-    toggle('scanOnStart', 'Scanner au démarrage'), toggle('removable', 'Inclure les clés et disques amovibles'), toggle('onlineArt', 'Chercher les jaquettes en ligne', 'Envoie le titre des jeux sans image au magasin Steam ou à Epic.'),
+    toggle('scanOnStart', 'Scanner au démarrage'), toggle('removable', 'Inclure les clés et disques amovibles'), toggle('onlineArt', 'Chercher les jaquettes en ligne', 'Envoie le titre des jeux sans image à Steam, Epic ou GOG.'),
     h('button', { onclick: () => { api.fetchArt(); toast('Recherche des jaquettes manquantes.'); } }, 'Relancer la recherche de jaquettes'),
     pathList('scanPaths', 'Dossiers à scanner', 'Vide : tous les disques.'), pathList('excluded', 'Dossiers à ignorer', 'Leur contenu n’apparaît jamais.')]],
   advanced: ['Avancé', () => [
