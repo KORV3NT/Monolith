@@ -15,6 +15,13 @@ Ouvre `dist/Monolith-win32-x64/Monolith.exe`. Le dossier entier est nécessaire 
 | `npm test` | Lance les tests |
 | `npm run scan` | Affiche le résultat de la détection, sans interface |
 | `npm run build` | Refabrique l'exécutable dans `dist/` (ferme Monolith avant) |
+| `npm run installer` | Refabrique l'exécutable, puis l'installeur dans `dist/installeur/` |
+
+## Partager
+
+Envoie `dist/installeur/Monolith-Installation-<version>.exe`. Il s'installe sans droits administrateur, sur Windows 10 ou 11 (64 bits).
+L'installeur n'est pas signé : Windows affiche un avertissement, à passer avec « Informations complémentaires », puis « Exécuter quand même ».
+Pour publier une mise à jour, augmente `version` dans `package.json`, puis relance `npm run installer`. Les réglages des utilisateurs sont conservés.
 
 ## Organisation du code
 

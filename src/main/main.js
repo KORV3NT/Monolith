@@ -47,7 +47,7 @@ function createWindow() {
 
 function applySystemSettings() {
   const s = store.data.settings;
-  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!s.autostart, args: ['--hidden'] });
+  if (app.isPackaged && !process.env.MONOLITH_DATA) app.setLoginItemSettings({ openAtLogin: !!s.autostart, args: ['--hidden'] });
   globalShortcut.unregisterAll();
   let ok = true;
   if (s.shortcut) { try { ok = globalShortcut.register(s.shortcut, () => (win.isVisible() && win.isFocused() ? win.minimize() : show())); } catch { ok = false; } }

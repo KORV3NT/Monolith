@@ -92,7 +92,9 @@ function currentGames() {
   else if (kind === 'folder') list = games().filter((g) => visible(g) && g.folder === arg);
   else if (kind === 'source') list = games().filter((g) => visible(g) && g.source === arg);
   else list = games().filter(VIEWS[ui.nav][1]);
-  return sortGames(list, sorting());
+  sortGames(list, sorting());
+  // Dans l'assistant, l'aperçu montre d'abord les jeux illustrés (les autres images viennent après l'accord).
+  return setupOpen() ? list.sort((a, b) => hasCover(b) - hasCover(a)) : list;
 }
 
 // ---------- Mise en forme ----------
@@ -342,7 +344,7 @@ function renderMain() {
   const names = groups.map((x) => x.name).filter(Boolean), anyOpen = names.some((n) => !isCollapsed(n));
   const folderId = ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null;
   const folders = ui.q ? [] : folderId ? subfolders(folderId) : ui.nav === 'library' && s.foldersFirst ? subfolders(null) : [];
-  const last = s.showHero && !isCinema() && !ui.q && ui.nav === 'library' && games().filter((g) => visible(g) && !g.missing && g.last).sort((a, b) => b.last - a.last)[0];
+  const last = s.showHero && !isCinema() && !setupOpen() && !ui.q && ui.nav === 'library' && games().filter((g) => visible(g) && !g.missing && g.last).sort((a, b) => b.last - a.last)[0];
   $('#main').replaceChildren(...[
     last && h('section.hero', hasHero(last) || last.art?.header ? {} : { vars: slabVars(last), 'data-slab': last.id }, (hasHero(last) || last.art?.header) && picture(last, true),
       h('div', {}, !(last.art?.titled && !last.hero) && h('h1', {}, last.title), h('p', {}, `${ago(last.last)}${last.seconds ? `, ${duration(last.seconds)} de jeu` : ''}`), h('button.primary.big', { 'data-key': 'hero-play', onclick: () => launch(last.id) }, icon('play'), last.live ? 'En cours' : 'Reprendre'))),
