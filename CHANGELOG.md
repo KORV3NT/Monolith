@@ -4,6 +4,14 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+### Added
+
+- “Reset this design” button, in Settings > Design.
+
+### Fixed
+
+- Each design now keeps your colors, fonts, cards and background settings when you switch to another one and back.
+
 ## [1.0.1] - 2026-12-26
 
 ### Added

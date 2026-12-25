@@ -1740,13 +1740,23 @@ function sketch(k) {
   s.innerHTML = SKETCH[k];
   return s;
 }
-function setDesign(k) {
+const setDesign = (k) => k !== S.settings.design && applyLook(switchDesign(S.settings, k));
+function applyLook(look) {
   return busy(t('Applying the design…'), () => {
-    for (const [key, v] of Object.entries({ ...DESIGNS[k].set, colors: {}, design: k })) setSetting(key, v, false);
+    for (const [key, v] of Object.entries(look)) setSetting(key, v, false);
     ui.sheet = false;
     renderNow();
     drawSettings();
   });
+}
+async function resetDesign() {
+  const { design } = S.settings;
+  const r = await ask({
+    title: t('Reset the {design} design?', { design: DESIGNS[design].name }),
+    text: t('Its original colors, fonts and cards come back. Your other designs do not change.'),
+    ok: t('Reset'),
+  });
+  if (r) applyLook(originalLook(design));
 }
 
 // Clé Steam : utilisé par les réglages et par l'assistant de premier lancement.
@@ -1846,8 +1856,10 @@ const TABS = {
       h(
         'p.path',
         {},
-        t('Choosing a design also sets its colors, fonts and cards. You can change everything afterwards in the other tabs.'),
+        t('Each design has its own colors, fonts and cards. Change them in the other tabs: you will find them again when you come back.'),
       ),
+      isCustomized(S.settings) &&
+        h('div.paths', {}, h('button', { 'data-key': 'reset-design', onclick: resetDesign }, t('Reset this design'))),
     ],
   ],
   theme: [

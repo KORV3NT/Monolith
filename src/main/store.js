@@ -10,6 +10,7 @@ const DEFAULT_SETTINGS = {
   design: 'cinema',
   theme: 'nuit',
   colors: {},
+  looks: {}, // apparence retenue pour chaque design
   titleFont: 'Unbounded',
   bodyFont: 'Onest',
   uiScale: 100,
@@ -94,11 +95,13 @@ class Store {
     if (d.settings && !d.settings.design)
       for (const k of ['theme', 'colors', 'titleFont', 'bodyFont', 'cardWidth', 'gap', 'radius', 'bgBlur', 'bgDim']) delete d.settings[k];
     const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+    const settings = obj(d.settings);
+    settings.looks = obj(settings.looks);
     return {
       ...structuredClone(EMPTY),
       lastScan: d.lastScan || null,
       // Une bibliothèque d'avant l'assistant n'a pas à le subir, et reste en français, seule langue d'alors.
-      settings: { ...structuredClone(DEFAULT_SETTINGS), ...(d.settings ? { setupDone: true, language: 'fr' } : {}), ...obj(d.settings) },
+      settings: { ...structuredClone(DEFAULT_SETTINGS), ...(d.settings ? { setupDone: true, language: 'fr' } : {}), ...settings },
       games: arr(d.games),
       manual: arr(d.manual),
       owned: arr(d.owned),

@@ -53,6 +53,17 @@ const DESIGNS = {
     },
   },
 };
+// Chaque design garde ses propres modifications : on les range en le quittant, on les retrouve en y revenant.
+const originalLook = (design) => ({ ...DESIGNS[design].set, colors: {} });
+const currentLook = (s) => Object.fromEntries(Object.keys(originalLook('cinema')).map((k) => [k, s[k]]));
+const isCustomized = (s) => !!DESIGNS[s.design] && JSON.stringify(currentLook(s)) !== JSON.stringify(originalLook(s.design));
+const switchDesign = (s, design) => ({
+  ...originalLook(design),
+  ...s.looks[design],
+  looks: { ...s.looks, [s.design]: currentLook(s) },
+  design,
+});
+
 const THEMES = {
   nuit: { name: t('Night'), bg: '#07090f', surface: '#161a28', text: '#f5f6fa', accent: '#ffffff' },
   lagon: { name: t('Lagoon'), bg: '#06191f', surface: '#0f2d36', text: '#eefafa', accent: '#4be3c1' },
