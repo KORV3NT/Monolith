@@ -1,28 +1,28 @@
-name: Signaler un bug
-description: Quelque chose ne fonctionne pas comme prévu.
+name: Report a bug
+description: Something does not work as expected.
 labels: [bug]
 body:
   - type: textarea
-    id: probleme
+    id: problem
     attributes:
-      label: Que se passe-t-il ?
-      description: Et qu'est-ce qui aurait dû se passer ? Une capture d'écran aide souvent.
+      label: What happens?
+      description: And what should have happened? A screenshot often helps.
     validations:
       required: true
   - type: textarea
-    id: etapes
+    id: steps
     attributes:
-      label: Comment le reproduire ?
+      label: How can it be reproduced?
       placeholder: |
-        1. J'ouvre…
-        2. Je clique sur…
+        1. I open…
+        2. I click…
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Version de Monolith
-      description: Dans Personnaliser > Avancé, tout en bas.
+      label: Monolith version
+      description: In Customize > Advanced, at the very bottom.
       placeholder: 1.0.0
     validations:
       required: true
@@ -34,10 +34,10 @@ body:
     validations:
       required: true
   - type: input
-    id: jeu
+    id: game
     attributes:
-      label: Jeu et launcher concernés
+      label: Game and launcher involved
       placeholder: Rocket League, Epic Games
   - type: markdown
     attributes:
-      value: Ne partage jamais ta clé Steam ni un fichier de connexion.
+      value: Never share your Steam key or a sign-in file.

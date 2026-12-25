@@ -1,53 +1,63 @@
-# Contribuer à Monolith
+# Contributing to Monolith
 
-Merci de ton intérêt. Les rapports de bug, les idées et les corrections sont bienvenus.
+Thanks for your interest. Bug reports, ideas, fixes and translations are welcome, in English or French.
 
-## Signaler un problème
+## Reporting a problem
 
-Passe par les [formulaires](../../issues/new/choose). Pour un jeu mal détecté, joins sa ligne dans le résultat de `npm run scan`, en retirant ce que tu ne veux pas rendre public. Pour une faille de sécurité, suis plutôt [SECURITY.md](SECURITY.md).
+Use the [forms](../../issues/new/choose). For a game that is detected incorrectly, include its line from `npm run scan`, without anything you would rather keep private. For a security issue, follow [SECURITY.md](SECURITY.md) instead.
 
-## Proposer une modification
+## Proposing a change
 
-1. Crée une branche à partir de `main`.
-2. Fais ta modification, avec un test quand elle touche à la détection, au lancement ou au temps de jeu.
-3. Vérifie que `npm run lint` et `npm test` passent.
-4. Ajoute une ligne sous « À venir » dans [CHANGELOG.md](CHANGELOG.md) si le changement est visible.
-5. Ouvre une pull request qui explique le problème résolu.
+1. Create a branch from `main`.
+2. Make your change, with a test when it touches detection, launching or playtime.
+3. Check that `npm run lint` and `npm test` pass.
+4. Add a line under "Unreleased" in [CHANGELOG.md](CHANGELOG.md) if the change is visible.
+5. Open a pull request explaining the problem it solves.
 
-Pour essayer sans toucher à ta propre bibliothèque, lance l'application avec un dossier de données séparé :
+To try things without touching your own library, start the application with a separate data folder:
 
 ```powershell
-$env:MONOLITH_DATA = "$env:TEMP\monolith-essai"; npm start
+$env:MONOLITH_DATA = "$env:TEMP\monolith-test"; npm start
 ```
 
-## Organisation du code
+## Translations
 
-| Fichier                   | Rôle                                                             |
-| ------------------------- | ---------------------------------------------------------------- |
-| `src/main/main.js`        | Fenêtre, communication avec l'interface, enchaînement des tâches |
-| `src/main/scanner.js`     | Détection : catalogues des launchers, puis parcours des disques  |
-| `src/main/system-info.js` | Lecture du registre et des disques par PowerShell                |
-| `src/main/exe-picker.js`  | Choix du bon exécutable                                          |
-| `src/main/launcher.js`    | Lancement et suivi des parties                                   |
-| `src/main/battlenet.js`   | Jeux Blizzard                                                    |
-| `src/main/history.js`     | Temps de jeu enregistré par les launchers                        |
-| `src/main/library.js`     | Jeux possédés, installés ou non                                  |
-| `src/main/art.js`         | Images, genres, dates et notes                                   |
-| `src/main/sizes.js`       | Taille des jeux sur le disque                                    |
-| `src/main/store.js`       | Sauvegarde. Un scan ne modifie jamais les choix de l'utilisateur |
-| `src/ui/`                 | Interface, sans dépendance. Les designs sont dans `themes.js`    |
+The English text in the code is the key: `t('New folder')`. Each other language has its file in `src/locales/`.
 
-## Règles du projet
+- **Fix a translation:** edit its file. Keep the `{name}` variables.
+- **Plurals:** a text containing `{n}` can have several forms (`one`, `few`, `many`, `other`), following the rules of the language.
+- **Same English word, two meanings:** add a context after a bar, as in `Hidden|menu`.
+- **Add a language:** declare it in `src/ui/i18n.js`, then create its file. `npm run lint` lists what is missing.
 
-- Les fichiers des launchers sont lus, jamais modifiés.
-- Aucun jeton ni mot de passe n'est extrait, même quand un journal en contient.
-- Aucune protection de jeu n'est contournée.
-- Une donnée incertaine est laissée vide plutôt que devinée.
+## Code layout
 
-## Publier une version
+| File                      | Role                                                        |
+| ------------------------- | ----------------------------------------------------------- |
+| `src/main/main.js`        | Window, communication with the interface, task sequence     |
+| `src/main/scanner.js`     | Detection: launcher catalogs, then drives                   |
+| `src/main/system-info.js` | Reads the registry and drives through PowerShell            |
+| `src/main/exe-picker.js`  | Picks the right executable                                  |
+| `src/main/launcher.js`    | Starts games and tracks sessions                            |
+| `src/main/battlenet.js`   | Blizzard games                                              |
+| `src/main/history.js`     | Playtime recorded by launchers                              |
+| `src/main/library.js`     | Owned games, installed or not                               |
+| `src/main/art.js`         | Images, genres, dates and scores                            |
+| `src/main/sizes.js`       | Size of games on disk                                       |
+| `src/main/store.js`       | Saved data. A scan never changes the user's choices         |
+| `src/locales/`            | Translations                                                |
+| `src/ui/`                 | Interface, without dependencies. Designs are in `themes.js` |
 
-1. Dans [CHANGELOG.md](CHANGELOG.md), renomme « À venir » avec le numéro et la date.
-2. Mets à jour `version` avec `npm version 1.1.0 --no-git-tag-version`, puis committe.
-3. Crée et envoie l'étiquette : `git tag v1.1.0`, puis `git push origin main v1.1.0`.
+## Project rules
 
-GitHub teste le code, fabrique l'installeur et l'archive portable, puis publie la version avec les notes du changelog. Les numéros suivent le [versionnage sémantique](https://semver.org/lang/fr/).
+- Launcher files are read, never modified.
+- No token or password is ever extracted, even when a log contains one.
+- No game protection is bypassed.
+- Uncertain data is left empty rather than guessed.
+
+## Publishing a release
+
+1. In [CHANGELOG.md](CHANGELOG.md), rename "Unreleased" with the number and date.
+2. Update the version with `npm version 1.1.0 --no-git-tag-version`, then commit.
+3. Create and push the tag: `git tag v1.1.0`, then `git push origin main v1.1.0`.
+
+GitHub tests the code, builds the installer and the portable archive, then publishes the release with the changelog notes. Numbers follow [semantic versioning](https://semver.org).

@@ -2,14 +2,15 @@
 // Assistant de premier lancement. La vraie bibliothèque, à côté, montre chaque choix en direct.
 
 const SETUP = [
+  { title: t('Choose your language'), text: t('You can change it at any time in the settings.'), body: () => [languageButtons()] },
   {
-    title: 'Choisis ton design',
-    text: 'Regarde à droite : ta bibliothèque change en direct. Tu pourras tout modifier plus tard.',
+    title: t('Choose your design'),
+    text: t('Look to the right: your library changes live. You can change everything later.'),
     body: () => TABS.design[1]().slice(0, 1),
   },
   {
-    title: 'Mets-y tes couleurs',
-    text: 'Pars d’une palette, puis ajuste si tu veux.',
+    title: t('Make it your color'),
+    text: t('Start from a palette, then fine-tune if you like.'),
     body: () => [
       ...TABS.theme[1]().slice(0, 4),
       h(
@@ -17,45 +18,45 @@ const SETUP = [
         { id: 'fonts' },
         FONTS.map((f) => h('option', { value: f })),
       ),
-      fontRow('titleFont', 'Police des titres'),
+      fontRow('titleFont', t('Title font')),
     ],
   },
   {
-    title: 'Présente tes jeux',
-    text: 'La taille et la forme des cartes, et ce qui les entoure.',
+    title: t('Lay out your games'),
+    text: t('The size and shape of the cards, and what surrounds them.'),
     body: () => [
-      range('cardWidth', 'Taille des cartes', 90, 380, ' px', 2),
-      choice('ratio', 'Format', { portrait: 'Portrait', landscape: 'Paysage', square: 'Carré' }),
-      range('radius', 'Arrondi des angles', 0, 28, ' px'),
-      choice('hover', 'Effet au survol', { lift: 'Soulever', zoom: 'Agrandir', glow: 'Halo', none: 'Aucun' }),
-      S.settings.design !== 'cinema' && choice('sidebar', 'Navigation', { left: 'À gauche', right: 'À droite' }),
-      toggle('showClock', 'Afficher l’heure'),
+      range('cardWidth', t('Card size'), 90, 380, ' px', 2),
+      choice('ratio', t('Format'), { portrait: t('Portrait'), landscape: t('Landscape'), square: t('Square') }),
+      range('radius', t('Corner rounding'), 0, 28, ' px'),
+      choice('hover', t('Hover effect'), { lift: t('Lift'), zoom: t('Zoom'), glow: t('Glow'), none: t('None') }),
+      S.settings.design !== 'cinema' && choice('sidebar', t('Navigation'), { left: t('Left'), right: t('Right') }),
+      toggle('showClock', t('Show the time')),
     ],
   },
   {
-    title: 'Règle son comportement',
-    text: 'Ce que fait Monolith quand tu joues.',
+    title: t('Set its behavior'),
+    text: t('What Monolith does while you play.'),
     body: () => [
-      choice('onLaunch', 'Au lancement d’un jeu', {
-        minimize: 'Réduire Monolith',
-        tray: 'Cacher près de l’horloge',
-        none: 'Ne rien faire',
+      choice('onLaunch', t('When a game starts'), {
+        minimize: t('Minimize Monolith'),
+        tray: t('Hide to the system tray'),
+        none: t('Do nothing'),
       }),
-      toggle('restoreAfter', 'Revenir quand le jeu se ferme'),
-      toggle('closeToTray', 'Rester actif après fermeture', 'Pour compter ton temps de jeu même fenêtre fermée.'),
-      toggle('autostart', 'Démarrer avec Windows'),
+      toggle('restoreAfter', t('Come back when the game closes')),
+      toggle('closeToTray', t('Keep running after closing'), t('To track your playtime even with the window closed.')),
+      toggle('autostart', t('Start with Windows')),
     ],
   },
   {
-    title: 'Complète ta bibliothèque',
-    text: 'Rien de tout ça n’est obligatoire. Aucun mot de passe n’est demandé.',
+    title: t('Complete your library'),
+    text: t('None of this is required. No password is ever asked for.'),
     body: () => [
       toggle(
         'onlineArt',
-        'Chercher les images et les infos en ligne',
-        'Envoie le nom ou l’identifiant de tes jeux à Steam, Epic et GOG. Rien n’est envoyé avant la fin de cette configuration.',
+        t('Look up images and info online'),
+        t('Sends the name or ID of your games to Steam, Epic and GOG. Nothing is sent before this setup is finished.'),
       ),
-      toggle('ownedGames', 'Trouver mes jeux non installés', 'Lit la liste gardée sur ce PC par Epic et GOG.'),
+      toggle('ownedGames', t('Find my uninstalled games'), t('Reads the list kept on this PC by Epic and GOG.')),
       ...(S.steamDir ? steamBlock() : []),
     ],
   },
@@ -63,8 +64,8 @@ const SETUP = [
 
 const setupOpen = () => !$('#setup').hidden;
 
-function openSetup() {
-  ui.step = 0;
+function openSetup(step = 0) {
+  ui.step = step;
   ui.detail = null;
   ui.sheet = false;
   $('#settings').close();
@@ -86,10 +87,10 @@ function closeSetup() {
   const n = S.games.filter((g) => g.confidence !== 'low').length;
   toast(
     S.scanning
-      ? 'C’est prêt. La recherche de tes jeux se termine.'
+      ? t('All set. The search for your games is finishing.')
       : n
-        ? `C’est prêt. ${n} jeu${n > 1 ? 'x' : ''} installé${n > 1 ? 's' : ''} trouvé${n > 1 ? 's' : ''}.`
-        : 'C’est prêt. Ajoute tes jeux avec le bouton Ajouter.',
+        ? `${t('All set.')} ${t('{n} installed games found.', { n })}`
+        : t('All set. Add your games with the Add button.'),
   );
 }
 
@@ -108,7 +109,7 @@ function drawSetup() {
     h('div.brand', {}, $('#titlebar .brand svg').cloneNode(true), h('span', {}, 'Monolith')),
     h(
       'div.steps',
-      { role: 'img', 'aria-label': `Étape ${ui.step + 1} sur ${SETUP.length}` },
+      { role: 'img', 'aria-label': t('Step {step} of {total}', { step: ui.step + 1, total: SETUP.length }) },
       SETUP.map((_, i) => h('i', { class: i <= ui.step ? 'on' : '' })),
     ),
     h('h1', { tabindex: -1 }, step.title),
@@ -117,11 +118,11 @@ function drawSetup() {
     h(
       'footer',
       {},
-      ui.step ? h('button', { onclick: () => move(-1) }, 'Retour') : h('button.quiet', { onclick: closeSetup }, 'Passer'),
+      ui.step ? h('button', { onclick: () => move(-1) }, t('Back')) : h('button.quiet', { onclick: closeSetup }, t('Skip')),
       h(
         'button.primary.big',
         { 'data-key': 'setup-next', onclick: () => (last ? closeSetup() : move(1)) },
-        last ? 'Terminer' : 'Continuer',
+        last ? t('Finish') : t('Continue'),
       ),
     ),
   );

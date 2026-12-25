@@ -2,7 +2,7 @@
   "name": "monolith",
   "productName": "Monolith",
   "version": "1.0.0",
-  "description": "Tous tes jeux, un seul bloc.",
+  "description": "A customizable Windows game library that brings all your PC games together.",
   "keywords": [
     "game-launcher",
     "game-library",
@@ -23,7 +23,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "lint": "eslint . && prettier --check .",
+    "lint": "eslint . && prettier --check . && node scripts/check-locales.js",
     "format": "prettier --write .",
     "scan": "node scripts/scan-cli.js",
     "build": "node scripts/build.js",

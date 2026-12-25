@@ -1,21 +1,22 @@
-# Nouveautés
+# Changelog
 
-Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [versionnage sémantique](https://semver.org/lang/fr/).
+This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [semantic versioning](https://semver.org).
 
-## [À venir]
+## [Unreleased]
 
 ## [1.0.0] - 2026-12-25
 
-Première version.
+First release.
 
-### Ajouté
+### Added
 
-- Détection des jeux Steam, Epic Games, GOG, Battle.net, Xbox, Riot, Ubisoft, EA et Rockstar, et des jeux sans launcher.
-- Lancement direct, ou par le launcher quand il est nécessaire à la connexion.
-- Temps de jeu et dernière partie repris de Steam, GOG, Epic et Rockstar, sans double comptage.
-- Jeux possédés mais non installés pour Epic, GOG et Steam.
-- Dossiers, favoris, tags, huit critères de tri et sept regroupements repliables.
-- Designs Cinéma, Verre et Galerie, huit palettes, polices, fonds, jaquettes et CSS libre.
-- Assistant de premier lancement, avec aperçu en direct.
-- Navigation au clavier et à la manette.
-- Installeur sans droits administrateur et archive portable.
+- Detection of Steam, Epic Games, GOG, Battle.net, Xbox, Riot, Ubisoft, EA and Rockstar games, and of games without a launcher.
+- Direct launch, or through the launcher when it is needed to sign in.
+- Playtime and last session imported from Steam, GOG, Epic and Rockstar, without double counting.
+- Owned but uninstalled games for Epic, GOG and Steam.
+- Folders, favorites, tags, eight sort orders and six collapsible groupings.
+- Cinema, Glass and Gallery designs, eight palettes, fonts, backgrounds, covers and custom CSS.
+- English, French, Spanish, German, Russian and Simplified Chinese.
+- Setup guide with live preview.
+- Keyboard and controller navigation.
+- Installer without administrator rights, and portable archive.

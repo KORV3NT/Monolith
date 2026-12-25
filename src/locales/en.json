@@ -1,0 +1,68 @@
+{
+  "Scan|verb": "Scan",
+  "Hidden|menu": "Hidden",
+  "{n} games": {
+    "one": "{n} game",
+    "other": "{n} games"
+  },
+  "{n} installed games match.": {
+    "one": "{n} installed game matches.",
+    "other": "{n} installed games match."
+  },
+  "{n} uninstalled games match.": {
+    "one": "{n} uninstalled game matches.",
+    "other": "{n} uninstalled games match."
+  },
+  "Also show {n} results among your installed games": {
+    "one": "Also show {n} result among your installed games",
+    "other": "Also show {n} results among your installed games"
+  },
+  "Also show {n} results among your uninstalled games": {
+    "one": "Also show {n} result among your uninstalled games",
+    "other": "Also show {n} results among your uninstalled games"
+  },
+  "{n} games moved to “{folder}”.": {
+    "one": "{n} game moved to “{folder}”.",
+    "other": "{n} games moved to “{folder}”."
+  },
+  "{n} games moved to the library.": {
+    "one": "{n} game moved to the library.",
+    "other": "{n} games moved to the library."
+  },
+  "{n} items skipped: no game found inside.": {
+    "one": "{n} item skipped: no game found inside.",
+    "other": "{n} items skipped: no game found inside."
+  },
+  "{n} games added.": {
+    "one": "{n} game added.",
+    "other": "{n} games added."
+  },
+  "{n} games in your library": {
+    "one": "{n} game in your library",
+    "other": "{n} games in your library"
+  },
+  "{n} Steam games found.": {
+    "one": "{n} Steam game found.",
+    "other": "{n} Steam games found."
+  },
+  "{n} games found.": {
+    "one": "{n} game found.",
+    "other": "{n} games found."
+  },
+  "{n} folders checked: {folder}": {
+    "one": "{n} folder checked: {folder}",
+    "other": "{n} folders checked: {folder}"
+  },
+  "{n} games found in {seconds} s.": {
+    "one": "{n} game found in {seconds} s.",
+    "other": "{n} games found in {seconds} s."
+  },
+  "{n} new games found.": {
+    "one": "{n} new game found.",
+    "other": "{n} new games found."
+  },
+  "{n} installed games found.": {
+    "one": "{n} installed game found.",
+    "other": "{n} installed games found."
+  }
+}

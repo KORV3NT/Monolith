@@ -4,82 +4,78 @@
 
 # Monolith
 
-**Tous tes jeux PC, un seul bloc.**
+**All your PC games, in one block.**
 
-Monolith retrouve les jeux de Steam, Epic Games, GOG, Battle.net, Xbox, Riot, Ubisoft, EA et Rockstar, ainsi que ceux sans launcher, et les réunit dans une bibliothèque que tu personnalises de fond en comble.
+Monolith finds your games from Steam, Epic Games, GOG, Battle.net, Xbox, Riot, Ubisoft, EA and Rockstar, plus those without a launcher, and brings them together in a library you can customize from top to bottom.
 
 [![Tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
-![Windows 10 et 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)
-[![Licence MIT](https://img.shields.io/badge/licence-MIT-2ea44f)](LICENSE)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)
+[![MIT license](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 
-[**Télécharger**](../../releases/latest) · [Nouveautés](CHANGELOG.md) · [Signaler un problème](../../issues/new/choose) · [Contribuer](CONTRIBUTING.md)
+[Français](README.fr.md) · [**Download**](../../releases/latest) · [Changelog](CHANGELOG.md) · [Report a problem](../../issues/new/choose) · [Contribute](CONTRIBUTING.md)
 
-![La bibliothèque de Monolith, design Verre](docs/verre.webp)
+![The Monolith library, Glass design](docs/verre.webp)
 
 </div>
 
-## Fonctionnalités
+## Features
 
-- **Détection automatique.** Les catalogues des launchers sont lus en quelques secondes, puis les disques sont parcourus pour trouver le reste.
-- **Lancement direct.** Le jeu démarre sans passer par son launcher quand c'est possible, et par lui quand il est nécessaire pour te connecter.
-- **Temps de jeu réuni.** Le total de Steam et de GOG, les parties récentes d'Epic et de Rockstar, et tout ce qui est lancé depuis Monolith.
-- **Jeux non installés.** Ta bibliothèque Epic, GOG et Steam complète, avec un bouton pour installer.
-- **Rangement.** Dossiers, sous-dossiers, favoris, tags, huit critères de tri et sept regroupements.
-- **Personnalisation.** Trois designs, huit palettes, polices, images de fond, jaquettes, format des cartes et CSS libre.
+- **Automatic detection.** Launcher catalogs are read in seconds, then your drives are scanned for the rest.
+- **Direct launch.** Games start without their launcher when possible, and through it when it is needed to sign you in.
+- **Playtime in one place.** Totals from Steam and GOG, recent sessions from Epic and Rockstar, and everything started from Monolith.
+- **Uninstalled games.** Your full Epic, GOG and Steam library, with an install button.
+- **Organization.** Folders, subfolders, favorites, tags, eight sort orders and six groupings.
+- **Customization.** Three designs, eight palettes, fonts, backgrounds, covers, card formats and custom CSS.
+- **Six languages.** English, French, Spanish, German, Russian and Simplified Chinese, switchable at any time.
 
-| Cinéma                             | Galerie                              |
+| Cinema                             | Gallery                              |
 | ---------------------------------- | ------------------------------------ |
-| ![Design Cinéma](docs/cinema.webp) | ![Design Galerie](docs/galerie.webp) |
+| ![Cinema design](docs/cinema.webp) | ![Gallery design](docs/galerie.webp) |
 
 ## Installation
 
-1. Télécharge `Monolith-Installation-x.y.z.exe` depuis la [dernière version](../../releases/latest).
-2. Lance-le. Aucun droit administrateur n'est nécessaire.
-3. Laisse-toi guider par l'assistant de premier lancement.
+1. Download `Monolith-Setup-x.y.z.exe` from the [latest release](../../releases/latest).
+2. Run it. No administrator rights are needed.
+3. Follow the setup guide: language, design, colors, and you are done.
 
-L'installeur n'est pas signé : Windows peut afficher « Windows a protégé votre ordinateur ». Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. Chaque version est accompagnée d'un fichier `SHA256SUMS.txt` pour vérifier ton téléchargement.
+The installer is not signed, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**. Every release comes with a `SHA256SUMS.txt` file to verify your download.
 
-Une archive `Monolith-Portable-x.y.z.zip` est aussi disponible, à extraire entièrement avant de lancer `Monolith.exe`.
+A `Monolith-Portable-x.y.z.zip` archive is also available. Extract it completely before running `Monolith.exe`.
 
-## Vie privée
+## Privacy
 
-- Aucun compte, aucun mot de passe, aucune statistique d'utilisation.
-- Tes données restent dans `%APPDATA%\Monolith`.
-- Pour les images, les genres, les dates et les notes, Monolith envoie le nom ou l'identifiant de tes jeux à Steam, Epic et GOG. Rien ne part avant la fin de l'assistant, et l'option se désactive.
-- La clé Steam est facultative. Elle est chiffrée par Windows et n'est transmise qu'à Steam.
+- No account, no password, no usage statistics.
+- Your data stays in `%APPDATA%\Monolith`.
+- To get images, genres, dates and scores, Monolith sends the name or ID of your games to Steam, Epic and GOG. Nothing is sent before the setup guide is finished, and you can turn it off.
+- The Steam key is optional. It is encrypted by Windows and only ever sent to Steam.
 
-## Limites connues
+## Known limits
 
-- Monolith ne contourne aucune protection. Un jeu dont le DRM, l'anti-triche ou le mode en ligne exige son launcher l'ouvrira.
-- Epic et Rockstar ne gardent sur le PC que les parties récentes. Le vrai total peut être saisi dans la fiche du jeu.
-- L'interface est en français uniquement.
+- Monolith does not bypass any protection. A game whose DRM, anti-cheat or online mode requires its launcher will open it.
+- Epic and Rockstar only keep recent sessions on the PC. You can enter the real total in the game details.
 
-## Développement
+## Development
 
-Il faut Windows et [Node.js](https://nodejs.org) 24 ou plus récent.
+You need Windows and [Node.js](https://nodejs.org) 24 or later.
 
 ```powershell
 npm install
 npm start
 ```
 
-| Commande            | Effet                                               |
-| ------------------- | --------------------------------------------------- |
-| `npm test`          | Lance les tests                                     |
-| `npm run lint`      | Vérifie le code et sa mise en forme                 |
-| `npm run format`    | Remet le code en forme                              |
-| `npm run scan`      | Affiche le résultat de la détection, sans interface |
-| `npm run build`     | Fabrique l'application dans `dist/`                 |
-| `npm run installer` | Fabrique l'application, puis son installeur         |
+| Command             | Effect                                      |
+| ------------------- | ------------------------------------------- |
+| `npm test`          | Runs the tests                              |
+| `npm run lint`      | Checks code, formatting and translations    |
+| `npm run format`    | Formats the code                            |
+| `npm run scan`      | Prints detection results, without interface |
+| `npm run build`     | Builds the application in `dist/`           |
+| `npm run installer` | Builds the application and its installer    |
 
-L'organisation du code et la publication d'une version sont décrites dans [CONTRIBUTING.md](CONTRIBUTING.md).
+The code layout, translations and release process are described in [CONTRIBUTING.md](CONTRIBUTING.md). Code comments are in French.
 
-## In English
+## License
 
-Monolith is a customizable Windows game library. It finds games from every major launcher, plus those without one, and starts them from a single place. The interface is currently French only; translations are welcome.
+[MIT](LICENSE). The Onest, Unbounded and Bricolage Grotesque fonts are distributed under the SIL OFL license, included in [src/ui/fonts](src/ui/fonts).
 
-## Licence
-
-[MIT](LICENSE). Les polices Onest, Unbounded et Bricolage Grotesque sont distribuées sous licence SIL OFL, jointe dans [src/ui/fonts](src/ui/fonts).
-
-Monolith est un projet indépendant, sans lien avec Valve, Epic Games, GOG, Blizzard, Microsoft, Riot Games, Ubisoft, Electronic Arts ou Rockstar Games. Les noms, logos et jaquettes appartiennent à leurs propriétaires.
+Monolith is an independent project, not affiliated with Valve, Epic Games, GOG, Blizzard, Microsoft, Riot Games, Ubisoft, Electronic Arts or Rockstar Games. Names, logos and covers belong to their owners.

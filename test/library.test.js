@@ -50,14 +50,14 @@ test('la clé Steam n’apparaît jamais dans l’adresse', async () => {
 });
 test('explique les erreurs de Steam, sans citer la clé', async () => {
   for (const [r, re] of [
-    [reply(403), /refuse/],
-    [reply(500), /erreur/],
-    [reply(200, { response: {} }), /aucun jeu/],
+    [reply(403), /refuses/],
+    [reply(500), /error/],
+    [reply(200, { response: {} }), /no games/],
     [
       async () => {
         throw new Error('x');
       },
-      /connexion/,
+      /connection/,
     ],
   ]) {
     await assert.rejects(steamOwned(r, { key: KEY, steamDir: steamDir() }), (e) => re.test(e.message) && !e.message.includes(KEY));

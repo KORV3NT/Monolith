@@ -2,6 +2,7 @@
 // Jeux possédés, installés ou non. Epic et GOG : copie locale de la bibliothèque. Steam : service officiel, avec la clé de l'utilisateur.
 const fs = require('node:fs');
 const path = require('node:path');
+const { t } = require('./i18n');
 const { parseVdf } = require('./history');
 const { epicCatalog, epicGame, prettyTitle, steamArt } = require('./scanner');
 
@@ -88,17 +89,18 @@ async function steamOwned(fetch, { key, steamDir, api = 'https://api.steampowere
   } catch {
     /* Steam absent */
   }
-  if (!account) throw new Error('Aucun compte Steam trouvé sur ce PC. Connecte-toi une fois dans Steam.');
+  if (!account) throw new Error(t('No Steam account found on this PC. Sign in to Steam once.'));
   const r = await fetch(
     `${api}/IPlayerService/GetOwnedGames/v1/?steamid=${account}&include_appinfo=1&include_played_free_games=1&format=json`,
     { headers: { 'x-webapi-key': key }, signal: AbortSignal.timeout(20000) },
   ).catch(() => {
-    throw new Error('Steam ne répond pas. Vérifie ta connexion internet.');
+    throw new Error(t('Steam is not responding. Check your internet connection.'));
   });
-  if (r.status === 401 || r.status === 403) throw new Error('Steam refuse cette clé. Vérifie que tu l’as copiée en entier.');
-  if (!r.ok) throw new Error(`Steam a répondu par une erreur (${r.status}). Réessaie plus tard.`);
+  if (r.status === 401 || r.status === 403) throw new Error(t('Steam refuses this key. Check that you copied it completely.'));
+  if (!r.ok) throw new Error(t('Steam returned an error ({code}). Try again later.', { code: String(r.status) }));
   const games = (await r.json().catch(() => null))?.response?.games;
-  if (!Array.isArray(games)) throw new Error('Steam n’a renvoyé aucun jeu. La clé doit venir du même compte que celui utilisé dans Steam.');
+  if (!Array.isArray(games))
+    throw new Error(t('Steam returned no games. The key must come from the same account as the one used in Steam.'));
   const out = [];
   for (const g of games) {
     if (!g.appid || !g.name || STEAM_TOOLS.has(g.appid)) continue;

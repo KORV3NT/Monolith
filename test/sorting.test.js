@@ -11,6 +11,10 @@ const { findMeta } = require('../src/main/art');
 // Le fichier d'interface est un script de page : on l'évalue avec les quelques fonctions qu'il attend.
 const ctx = vm.createContext({
   SOURCES: { steam: 'Steam', epic: 'Epic Games' },
+  LOCALE: 'fr-FR',
+  t: (s) => s,
+  when: String,
+  capitalize: String,
   ago: String,
   duration: String,
   plain: (s) => s.toLowerCase(),
@@ -45,13 +49,13 @@ test('chaque critère et chaque regroupement accepte un jeu sans aucune informat
     );
 });
 test('genre principal parlant, sinon le plus général', () => {
-  assert.equal(mainGenre({ genres: ['Adventure', 'Indie', 'Shooter'] }), 'Tir');
-  assert.equal(mainGenre({ genres: ['Indie', 'Adventure'] }), 'Aventure');
+  assert.equal(mainGenre({ genres: ['Adventure', 'Indie', 'Shooter'] }), 'Shooter');
+  assert.equal(mainGenre({ genres: ['Indie', 'Adventure'] }), 'Adventure');
   assert.equal(mainGenre({}), null);
 });
 test('tailles lisibles et mesurées', async () => {
-  assert.equal(fileSize(45 * 1073741824), '45 Go');
-  assert.equal(fileSize(1.5 * 1073741824), '1,5 Go');
+  assert.equal(fileSize(45 * 1073741824), '45\u202fGo');
+  assert.equal(fileSize(1.5 * 1073741824), '1,5\u202fGo');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'monolith-'));
   fs.mkdirSync(path.join(dir, 'a'));
   fs.writeFileSync(path.join(dir, 'x'), 'x'.repeat(100));

@@ -3,6 +3,7 @@
 const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { t } = require('./i18n');
 const { launchBattlenet } = require('./battlenet');
 
 const TICK = 1000;
@@ -85,7 +86,7 @@ class Launcher {
 
   // mode : 'direct' (exécutable), 'launcher' (Steam, Epic…) ou rien pour le choix automatique. Renvoie le mode utilisé.
   async launch(game, asked) {
-    if (this.sessions.has(game.id)) throw new Error('Ce jeu est déjà en cours.');
+    if (this.sessions.has(game.id)) throw new Error(t('This game is already running.'));
     const list = (await processes()) || [];
     const open = (name) => list.some((p) => p.name === name);
     const before = new Set(list.map((p) => p.pid));
@@ -114,7 +115,7 @@ class Launcher {
 
   direct(game) {
     const exe = game.exeOverride || game.exe;
-    if (!exe || !fs.existsSync(exe)) throw new Error('Exécutable introuvable. Choisis-en un autre dans les réglages du jeu.');
+    if (!exe || !fs.existsSync(exe)) throw new Error(t('Executable not found. Choose another one in the game settings.'));
     const args = splitArgs(game.args);
     const cwd = game.cwd && fs.existsSync(game.cwd) ? game.cwd : path.dirname(exe);
     if (game.admin || !/\.exe$/i.test(exe)) return this.shellStart(exe, args, cwd, game.admin);
@@ -127,7 +128,7 @@ class Launcher {
       child.once('error', (e) => {
         // L'exécutable réclame les droits administrateur : Windows affiche sa demande habituelle.
         if (e.code === 'EACCES' || e.code === 'UNKNOWN') this.shellStart(exe, args, cwd, true).then(resolve, reject);
-        else reject(new Error(`Windows refuse de lancer ce fichier (${e.code}).`));
+        else reject(new Error(t('Windows refuses to start this file ({code}).', { code: e.code })));
       });
     });
   }
@@ -141,7 +142,7 @@ class Launcher {
         'powershell.exe',
         ['-NoProfile', '-NonInteractive', '-Command', cmd],
         { windowsHide: true, env: { ...process.env, MONO_EXE: exe, MONO_CWD: cwd, MONO_ARGS: quoted } },
-        (err) => (err ? reject(new Error('Lancement annulé ou refusé par Windows.')) : resolve()),
+        (err) => (err ? reject(new Error(t('Launch cancelled or refused by Windows.'))) : resolve()),
       );
     });
   }

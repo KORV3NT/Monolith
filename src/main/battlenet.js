@@ -2,6 +2,7 @@
 // Jeux Blizzard : liste tenue par l'agent Battle.net, et lancement par le client, qui transmet la connexion au jeu.
 const fs = require('node:fs');
 const path = require('node:path');
+const { t } = require('./i18n');
 const { spawn } = require('node:child_process');
 
 const PRODUCT_DB = path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'Battle.net', 'Agent', 'product.db');
@@ -102,7 +103,7 @@ function acknowledged(uid, since, dir = LOGS) {
 // Client fermé : sa première ouverture ignore parfois la commande. On la répète tant que ni lui ni le jeu ne réagit.
 async function launchBattlenet({ uid, client }, { running, isOver, logs, every = 10000, tries = 5 }) {
   if (!client || !fs.existsSync(client))
-    throw new Error('Battle.net est introuvable. Réinstalle-le, ou choisis « Toujours directement » dans la fiche du jeu.');
+    throw new Error(t('Battle.net was not found. Reinstall it, or choose “Always directly” in the game details.'));
   const since = Date.now();
   const send = () => {
     const c = spawn(client, [`--exec=${command(uid)}`], { detached: true, stdio: 'ignore' });

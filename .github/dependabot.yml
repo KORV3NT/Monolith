@@ -5,7 +5,7 @@ updates:
     schedule:
       interval: monthly
     groups:
-      outils:
+      tools:
         patterns: ['*']
         exclude-patterns: [electron]
   - package-ecosystem: github-actions

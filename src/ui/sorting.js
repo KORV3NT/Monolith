@@ -1,32 +1,8 @@
 'use strict';
 // Tri et regroupement de la liste. Une information inconnue va toujours à la fin, quel que soit le sens.
 
-const GENRES = {
-  'Role-playing (RPG)': 'Jeu de rôle',
-  Adventure: 'Aventure',
-  Indie: 'Indépendant',
-  Simulator: 'Simulation',
-  Shooter: 'Tir',
-  Tactical: 'Tactique',
-  Strategy: 'Stratégie',
-  MOBA: 'MOBA',
-  Sport: 'Sport',
-  'Real Time Strategy (RTS)': 'Stratégie en temps réel',
-  Puzzle: 'Réflexion',
-  'Point-and-click': 'Pointer-cliquer',
-  Racing: 'Course',
-  Platform: 'Plateforme',
-  Arcade: 'Arcade',
-  Fighting: 'Combat',
-  'Turn-based strategy (TBS)': 'Stratégie au tour par tour',
-  'Card & Board Game': 'Cartes et plateau',
-  'Quiz/Trivia': 'Quiz',
-  'Visual Novel': 'Roman visuel',
-  "Hack and slash/Beat 'em up": 'Action',
-  Music: 'Musique',
-  Pinball: 'Flipper',
-};
-const genreName = (n) => GENRES[n] || n;
+// Les genres arrivent en anglais, et servent donc directement de clés de traduction.
+const genreName = (n) => t(n);
 // « Indépendant » et « Aventure » concernent presque tout : on préfère un genre plus parlant s'il existe.
 const mainGenre = (g) => {
   const all = g.genres || [];
@@ -34,50 +10,52 @@ const mainGenre = (g) => {
   return pick ? genreName(pick) : null;
 };
 
-const fileSize = (b) =>
-  b >= 1e9 ? `${(b / 1073741824).toFixed(b < 10737418240 ? 1 : 0).replace('.', ',')} Go` : `${Math.max(1, Math.round(b / 1048576))} Mo`;
+const fileSize = (b) => {
+  const [value, unit] = b >= 1e9 ? [b / 1073741824, 'gigabyte'] : [Math.max(1, b / 1048576), 'megabyte'];
+  return new Intl.NumberFormat(LOCALE, { style: 'unit', unit, maximumFractionDigits: b >= 1e9 && value < 10 ? 1 : 0 }).format(value);
+};
 
 // value : donnée triée (null si inconnue) ; orders : [sens normal, sens inverse] ; hint : texte affiché sous le jeu
-const AZ = ['De A à Z', 'De Z à A'];
+const AZ = [t('A to Z'), t('Z to A')];
 const SORTS = {
-  title: { name: 'Titre', value: (g) => g.title, orders: AZ },
+  title: { name: t('Title'), value: (g) => g.title, orders: AZ },
   last: {
-    name: 'Dernière partie',
+    name: t('Last played'),
     value: (g) => g.last || null,
-    orders: ['Plus récentes d’abord', 'Plus anciennes d’abord'],
+    orders: [t('Newest first'), t('Oldest first')],
     hint: (g) => ago(g.last),
   },
   time: {
-    name: 'Temps de jeu',
+    name: t('Playtime'),
     value: (g) => (g.timeKnown ? g.seconds : null),
-    orders: ['Plus joués d’abord', 'Moins joués d’abord'],
-    hint: (g) => (g.seconds ? duration(g.seconds) : 'Jamais joué'),
+    orders: [t('Most played first'), t('Least played first')],
+    hint: (g) => (g.seconds ? duration(g.seconds) : t('Not played yet')),
   },
   released: {
-    name: 'Date de sortie',
+    name: t('Release date'),
     value: (g) => g.released || null,
-    orders: ['Plus récents d’abord', 'Plus anciens d’abord'],
+    orders: [t('Newest first'), t('Oldest first')],
     hint: (g) => String(new Date(g.released).getFullYear()),
   },
   rating: {
-    name: 'Note',
+    name: t('Score'),
     value: (g) => g.rating || null,
-    orders: ['Mieux notés d’abord', 'Moins bien notés d’abord'],
+    orders: [t('Best rated first'), t('Lowest rated first')],
     hint: (g) => `${Math.round(g.rating)}/100`,
   },
   size: {
-    name: 'Taille sur le disque',
+    name: t('Size on disk'),
     value: (g) => g.size || null,
-    orders: ['Plus gros d’abord', 'Plus légers d’abord'],
+    orders: [t('Largest first'), t('Smallest first')],
     hint: (g) => fileSize(g.size),
   },
   added: {
-    name: 'Date d’ajout',
+    name: t('Date added'),
     value: (g) => g.addedAt || null,
-    orders: ['Plus récents d’abord', 'Plus anciens d’abord'],
-    hint: (g) => `Ajouté ${ago(g.addedAt).toLowerCase()}`,
+    orders: [t('Newest first'), t('Oldest first')],
+    hint: (g) => capitalize(t('Added {when}', { when: when(g.addedAt) })),
   },
-  source: { name: 'Provenance', value: (g) => SOURCES[g.source] || null, orders: AZ },
+  source: { name: t('Source'), value: (g) => SOURCES[g.source] || null, orders: AZ },
 };
 
 const DAY = 864e5;
@@ -88,72 +66,72 @@ const step = (value, steps, none) => {
   return [i, steps[i][1]];
 };
 const GROUPS = {
-  none: { name: 'Aucun' },
+  none: { name: t('None') },
   genre: {
-    name: 'Genre',
+    name: t('Genre'),
     of: (g) => {
       const n = mainGenre(g);
-      return n ? [0, n] : [1, 'Genre inconnu'];
+      return n ? [0, n] : [1, t('Unknown genre')];
     },
   },
-  source: { name: 'Provenance', of: (g) => [Object.keys(SOURCES).indexOf(g.source), SOURCES[g.source]] },
+  source: { name: t('Source'), of: (g) => [Object.keys(SOURCES).indexOf(g.source), SOURCES[g.source]] },
   last: {
-    name: 'Dernière partie',
+    name: t('Last played'),
     of: (g) => {
       const d = g.last ? Math.floor((Date.now() - g.last) / DAY) : null;
-      if (d === null) return [9, 'Jamais ou inconnue'];
+      if (d === null) return [9, t('Never or unknown')];
       return d < 7
-        ? [0, 'Cette semaine']
+        ? [0, t('This week')]
         : d < 31
-          ? [1, 'Ce mois-ci']
+          ? [1, t('This month')]
           : d < 183
-            ? [2, 'Ces six derniers mois']
+            ? [2, t('Last six months')]
             : d < 365
-              ? [3, 'Cette année']
-              : [4, 'Il y a plus d’un an'];
+              ? [3, t('This year')]
+              : [4, t('Over a year ago')];
     },
   },
   time: {
-    name: 'Temps de jeu',
+    name: t('Playtime'),
     of: (g) =>
       step(
         g.seconds,
         [
-          [360000, '100 heures et plus'],
-          [72000, 'De 20 à 100 heures'],
-          [18000, 'De 5 à 20 heures'],
-          [3600, 'De 1 à 5 heures'],
-          [0, 'Moins d’une heure'],
+          [360000, t('100 hours or more')],
+          [72000, t('20 to 100 hours')],
+          [18000, t('5 to 20 hours')],
+          [3600, t('1 to 5 hours')],
+          [0, t('Less than an hour')],
         ],
-        'Jamais joué ou inconnu',
+        t('Never played or unknown'),
       ),
   },
   year: {
-    name: 'Année de sortie',
+    name: t('Release year'),
     of: (g) => {
-      if (!g.released) return [9999, 'Date inconnue'];
+      if (!g.released) return [9999, t('Unknown date')];
       const y = new Date(g.released).getFullYear();
       return [3000 - y, String(y)];
     },
   },
   letter: {
-    name: 'Lettre',
+    name: t('Letter'),
     of: (g) => {
       const c = plain(g.title)[0]?.toUpperCase();
-      return /[A-Z]/.test(c || '') ? [1, c] : [0, '0 à 9'];
+      return /\p{L}/u.test(c || '') ? [1, c] : [0, '0–9'];
     },
   },
 };
 
 function sortGames(list, { by, dir, favFirst }) {
   const s = SORTS[by] || SORTS.title,
-    title = (a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true });
+    title = (a, b) => a.title.localeCompare(b.title, LOCALE, { numeric: true });
   return list.sort((a, b) => {
     if (favFirst && !a.favorite !== !b.favorite) return a.favorite ? -1 : 1;
     const x = s.value(a),
       y = s.value(b);
     if (x === null || y === null) return x === y ? title(a, b) : x === null ? 1 : -1;
-    const c = typeof x === 'string' ? x.localeCompare(y, 'fr', { numeric: true }) : y - x;
+    const c = typeof x === 'string' ? x.localeCompare(y, LOCALE, { numeric: true }) : y - x;
     return c * dir || title(a, b);
   });
 }
@@ -168,5 +146,5 @@ function groupGames(list, group) {
     if (!map.has(name)) map.set(name, { rank, name, games: [] });
     map.get(name).games.push(g);
   }
-  return [...map.values()].sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, 'fr'));
+  return [...map.values()].sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, LOCALE));
 }

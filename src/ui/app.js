@@ -47,7 +47,7 @@ const ui = {
   asked: new Set(),
   tab: 'design',
   order: [],
-  open: new Set(['Rangement']),
+  open: new Set([t('Organization')]),
 };
 
 // ---------- Données ----------
@@ -103,7 +103,7 @@ const withAll = (fn) => {
 };
 const visible = (g) => !g.hidden && !g.review && shown(g);
 const folderOf = (g) => (S.folders.some((f) => f.id === g.folder) ? g.folder : null);
-const subfolders = (id) => S.folders.filter((f) => (f.parent || null) === id).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+const subfolders = (id) => S.folders.filter((f) => (f.parent || null) === id).sort((a, b) => a.name.localeCompare(b.name, LOCALE));
 function deepGames(id) {
   const ids = new Set([id]);
   let n;
@@ -115,15 +115,15 @@ function deepGames(id) {
 }
 
 const VIEWS = {
-  library: ['Bibliothèque', (g) => visible(g) && (!S.settings.foldersFirst || !folderOf(g))],
-  all: ['Tous les jeux', visible],
-  favorites: ['Favoris', (g) => visible(g) && g.favorite],
-  recent: ['Joués récemment', (g) => visible(g) && g.last],
-  most: ['Les plus joués', (g) => visible(g) && g.seconds >= 5 * 3600],
-  resume: ['À reprendre', (g) => visible(g) && g.seconds >= 3600 && g.last && Date.now() - g.last > 90 * 864e5],
-  never: ['Jamais lancés', (g) => visible(g) && !g.last && !g.seconds],
-  review: ['À vérifier', (g) => g.review],
-  hidden: ['Masqués', (g) => g.hidden],
+  library: [t('Library'), (g) => visible(g) && (!S.settings.foldersFirst || !folderOf(g))],
+  all: [t('All games'), visible],
+  favorites: [t('Favorites'), (g) => visible(g) && g.favorite],
+  recent: [t('Recently played'), (g) => visible(g) && g.last],
+  most: [t('Most played'), (g) => visible(g) && g.seconds >= 5 * 3600],
+  resume: [t('Pick back up'), (g) => visible(g) && g.seconds >= 3600 && g.last && Date.now() - g.last > 90 * 864e5],
+  never: [t('Never played'), (g) => visible(g) && !g.last && !g.seconds],
+  review: [t('To review'), (g) => g.review],
+  hidden: [t('Hidden'), (g) => g.hidden],
 };
 // Réglage du tri. Il est commun à toutes les vues, sauf celles qui ont leur propre logique.
 const OWN_SORT = { recent: { by: 'last' }, most: { by: 'time' }, resume: { by: 'time' } };
@@ -181,21 +181,24 @@ const fileUrl = (p) =>
         .map((x, i) => (i ? encodeURIComponent(x) : x))
         .join('/')}`
     : null;
-const duration = (s) =>
-  s < 60
-    ? s
-      ? 'Moins d’une minute'
-      : 'Aucun'
-    : s < 3600
-      ? `${Math.floor(s / 60)} min`
-      : `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
-const timeOf = (g) => (g.timeKnown ? duration(g.seconds) : 'Inconnu');
-const lastOf = (g) => (g.last ? ago(g.last) : TRACKED.includes(g.source) ? 'Jamais' : 'Inconnue');
-function ago(t) {
-  if (!t) return 'Jamais';
-  const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
-  return d <= 0 ? 'Aujourd’hui' : d === 1 ? 'Hier' : d < 31 ? `Il y a ${d} jours` : new Date(t).toLocaleDateString('fr-FR');
+const duration = (s) => {
+  if (s < 60) return s ? t('Less than a minute') : t('No playtime');
+  const h = Math.floor(s / 3600),
+    m = Math.floor((s % 3600) / 60);
+  return h ? t('{h}h {m}m', { h, m, mm: String(m).padStart(2, '0') }) : t('{m} min', { m });
+};
+// Au milieu d'une phrase : sans majuscule, sauf en allemand où elle est obligatoire.
+const inSentence = (s) => (LANG === 'de' ? s : s.toLowerCase());
+const capitalize = (s) => s[0].toLocaleUpperCase(LOCALE) + s.slice(1);
+const shortDate = (d) => new Date(d).toLocaleDateString(LOCALE, { dateStyle: 'medium' });
+const timeOf = (g) => (g.timeKnown ? duration(g.seconds) : t('Unknown'));
+const lastOf = (g) => (g.last ? ago(g.last) : TRACKED.includes(g.source) ? t('Never') : t('Unknown'));
+// « aujourd'hui », « hier », « il y a 3 jours », puis la date
+function when(at) {
+  const days = Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5));
+  return days < 31 ? new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' }).format(-days, 'day') : shortDate(at);
 }
+const ago = (at) => (at ? capitalize(when(at)) : t('Never'));
 const hue = (s) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
 // Dégradé d'un jeu sans image : couleur choisie par l'utilisateur, sinon dérivée du titre.
 function slabVars(g) {
@@ -449,7 +452,7 @@ function dropTarget(folderId) {
       if (d.games) moveTo(d.games, folderId);
       else if (d.folder !== folderId) {
         const f = S.folders.find((x) => x.id === d.folder);
-        if (f && !(await api.saveFolder({ ...f, parent: folderId }))) toast('Un dossier ne peut pas aller dans son propre sous-dossier.');
+        if (f && !(await api.saveFolder({ ...f, parent: folderId }))) toast(t('A folder cannot go inside its own subfolder.'));
       }
     },
   };
@@ -477,26 +480,26 @@ function renderSidebar() {
     hidden = count((g) => g.hidden);
   $('#sidebar').replaceChildren(
     ...[
-      navButton('library', 'Bibliothèque', count(visible), { props: dropTarget(null) }),
-      S.settings.foldersFirst && S.folders.length ? navButton('all', 'Tous les jeux', count(visible)) : null,
-      navButton('favorites', 'Favoris', count(VIEWS.favorites[1])),
-      navButton('recent', 'Joués récemment', count(VIEWS.recent[1])),
-      navButton('most', 'Les plus joués', count(VIEWS.most[1])),
-      navButton('resume', 'À reprendre', count(VIEWS.resume[1]), {
-        props: { title: 'Au moins une heure de jeu, mais pas touchés depuis trois mois' },
+      navButton('library', t('Library'), count(visible), { props: dropTarget(null) }),
+      S.settings.foldersFirst && S.folders.length ? navButton('all', t('All games'), count(visible)) : null,
+      navButton('favorites', t('Favorites'), count(VIEWS.favorites[1])),
+      navButton('recent', t('Recently played'), count(VIEWS.recent[1])),
+      navButton('most', t('Most played'), count(VIEWS.most[1])),
+      navButton('resume', t('Pick back up'), count(VIEWS.resume[1]), {
+        props: { title: t('At least one hour played, but untouched for three months') },
       }),
-      navButton('never', 'Jamais lancés', count(VIEWS.never[1])),
-      review ? navButton('review', 'À vérifier', review) : null,
-      hidden ? navButton('hidden', 'Masqués', hidden) : null,
+      navButton('never', t('Never played'), count(VIEWS.never[1])),
+      review ? navButton('review', t('To review'), review) : null,
+      hidden ? navButton('hidden', t('Hidden'), hidden) : null,
       h(
         'h2',
         {},
-        h('span', {}, 'Dossiers'),
-        iconButton('plus', 'Nouveau dossier', () => newFolder(null)),
+        h('span', {}, t('Folders')),
+        iconButton('plus', t('New folder'), () => newFolder(null)),
       ),
       ...tree(null, 0).flat(9),
-      S.folders.length ? null : h('p.empty-hint', {}, 'Crée un dossier avec +, puis glisse tes jeux dedans.'),
-      h('h2', {}, h('span', {}, 'Provenance')),
+      S.folders.length ? null : h('p.empty-hint', {}, t('Create a folder with +, then drag your games into it.')),
+      h('h2', {}, h('span', {}, t('Source'))),
       ...sources.map((s) =>
         navButton(
           `source:${s}`,
@@ -509,7 +512,8 @@ function renderSidebar() {
 }
 
 // Dans une liste mélangée, on précise ce qui n'est pas installé.
-const origin = (g) => (g.missing && showing() === 'all' ? `${SOURCES[g.source]}, non installé` : SOURCES[g.source]);
+const origin = (g) =>
+  g.missing && showing() === 'all' ? t('{launcher}, not installed', { launcher: SOURCES[g.source] }) : SOURCES[g.source];
 function sortHint(g) {
   const s = SORTS[sorting().by];
   return s?.hint && s.value(g) !== null ? s.hint(g) : null;
@@ -537,14 +541,14 @@ function card(g) {
       'div.art',
       {},
       picture(g),
-      g.favorite && h('span.fav', { title: 'Favori' }, icon('heart')),
-      g.live && h('span.live', {}, 'En cours'),
+      g.favorite && h('span.fav', { title: t('Favorite') }, icon('heart')),
+      g.live && h('span.live', {}, t('Running')),
       s.view === 'grid' &&
         h(
           'button.play',
           {
             tabindex: -1,
-            'aria-label': g.missing ? `Installer ${g.title}` : `Jouer à ${g.title}`,
+            'aria-label': g.missing ? t('Install {game}', { game: g.title }) : t('Play {game}', { game: g.title }),
             onclick: (e) => {
               e.stopPropagation();
               launch(g.id);
@@ -569,7 +573,7 @@ function card(g) {
               },
               ondblclick: (e) => e.stopPropagation(),
             },
-            g.missing ? 'Installer' : 'Jouer',
+            g.missing ? t('Install') : t('Play'),
           ),
         ]
       : [
@@ -612,19 +616,19 @@ function folderTile(f) {
       }),
     ),
     h('div.name', {}, h('i.swatch', { vars: { '--c': f.color } }), f.name),
-    h('div.sub', {}, `${inside.length} jeu${inside.length > 1 ? 'x' : ''}`),
+    h('div.sub', {}, t('{n} games', { n: inside.length })),
   );
 }
 
 function heading() {
-  if (ui.q) return [`Résultats pour « ${ui.q} »`];
+  if (ui.q) return [t('Results for “{query}”', { query: ui.q })];
   const [kind, arg] = ui.nav.split(':');
   if (kind === 'source') return [SOURCES[arg]];
   if (kind !== 'folder') return [VIEWS[ui.nav][0]];
   const trail = [];
   for (let f = S.folders.find((x) => x.id === arg); f; f = S.folders.find((x) => x.id === f.parent)) trail.unshift(f);
   return [
-    h('button.crumb', { onclick: () => go('library') }, 'Bibliothèque'),
+    h('button.crumb', { onclick: () => go('library') }, t('Library')),
     ...trail.flatMap((f, i) => [
       ' / ',
       i === trail.length - 1 ? f.name : h('button.crumb', { onclick: () => go(`folder:${f.id}`) }, f.name),
@@ -638,25 +642,25 @@ function emptyState(others = 0) {
     return h(
       'div.empty',
       {},
-      h('h2', {}, S.settings.show === 'missing' ? 'Aucun jeu non installé ici' : 'Aucun jeu installé ici'),
+      h('h2', {}, S.settings.show === 'missing' ? t('No uninstalled games here') : t('No installed games here')),
       h(
         'p',
         {},
-        `${others} jeu${others > 1 ? 'x' : ''} ${S.settings.show === 'missing' ? 'installé' : 'non installé'}${others > 1 ? 's' : ''} correspond${others > 1 ? 'ent' : ''}.`,
+        S.settings.show === 'missing' ? t('{n} installed games match.', { n: others }) : t('{n} uninstalled games match.', { n: others }),
       ),
-      h('button.primary', { onclick: () => setSetting('show', 'all') }, 'Tout afficher'),
+      h('button.primary', { onclick: () => setSetting('show', 'all') }, t('Show all')),
     );
   const scanning = S.scanning && !S.games.length;
   const [title, text] = scanning
-    ? ['Recherche de tes jeux', 'Ils apparaissent ici dès que le scan est terminé, en général en moins d’une minute.']
+    ? [t('Looking for your games'), t('They appear here as soon as the scan is done, usually within a minute.')]
     : ui.q
-      ? ['Aucun jeu trouvé', 'Essaie un autre mot, ou ajoute le jeu à la main.']
+      ? [t('No games found'), t('Try another word, or add the game by hand.')]
       : ui.nav.startsWith('folder:')
-        ? ['Ce dossier est vide', 'Glisse des jeux dessus depuis la bibliothèque, ou ajoute-en un directement ici.']
+        ? [t('This folder is empty'), t('Drag games onto it from the library, or add one right here.')]
         : ui.nav === 'favorites'
-          ? ['Aucun favori', 'Clic droit sur un jeu, puis « Ajouter aux favoris ».']
-          : ['Rien à afficher ici', 'Lance un scan, ou ajoute un jeu à la main.'];
-  return h('div.empty', {}, h('h2', {}, title), h('p', {}, text), !scanning && h('button.primary', { onclick: addMenu }, 'Ajouter un jeu'));
+          ? [t('No favorites yet'), t('Right-click a game, then “Add to favorites”.')]
+          : [t('Nothing to show here'), t('Run a scan, or add a game by hand.')];
+  return h('div.empty', {}, h('h2', {}, title), h('p', {}, text), !scanning && h('button.primary', { onclick: addMenu }, t('Add a game')));
 }
 
 function renderMain() {
@@ -696,12 +700,12 @@ function renderMain() {
             'div',
             {},
             !(last.art?.titled && !last.hero) && h('h1', {}, last.title),
-            h('p', {}, `${ago(last.last)}${last.seconds ? `, ${duration(last.seconds)} de jeu` : ''}`),
+            h('p', {}, [ago(last.last), last.seconds && t('{time} played', { time: duration(last.seconds) })].filter(Boolean).join(' · ')),
             h(
               'button.primary.big',
               { 'data-key': 'hero-play', onclick: () => launch(last.id) },
               icon('play'),
-              last.live ? 'En cours' : 'Reprendre',
+              last.live ? t('Running') : t('Resume'),
             ),
           ),
         ),
@@ -712,11 +716,11 @@ function renderMain() {
         filterable
           ? h(
               'div.seg.show',
-              { role: 'group', 'aria-label': 'Jeux affichés' },
+              { role: 'group', 'aria-label': t('Games shown') },
               [
-                ['all', 'Tous', every.length],
-                ['installed', 'Installés', every.length - missing],
-                ['missing', 'Non installés', missing],
+                ['all', t('All'), every.length],
+                ['installed', t('Installed'), every.length - missing],
+                ['missing', t('Not installed'), missing],
               ].map(([v, n, c]) =>
                 h(
                   'button',
@@ -747,7 +751,7 @@ function renderMain() {
                       { confirmed: true },
                     ),
                 },
-                'Tout garder',
+                t('Keep all'),
               )
             : null,
           folderId || ui.nav === 'library'
@@ -755,7 +759,7 @@ function renderMain() {
                 'button',
                 { 'data-key': 'new-folder', onclick: () => newFolder(folderId) },
                 icon('folder'),
-                folderId ? 'Nouveau sous-dossier' : 'Nouveau dossier',
+                folderId ? t('New subfolder') : t('New folder'),
               )
             : null,
           h(
@@ -764,15 +768,15 @@ function renderMain() {
             h(
               'span',
               {},
-              'Trier par ',
+              `${t('Sort by')} `,
               h('b', {}, SORTS[order.by].name),
-              order.group !== 'none' && [', regroupé par ', h('b', {}, GROUPS[order.group].name.toLowerCase())],
+              order.group !== 'none' && [`, ${t('grouped by')} `, h('b', {}, inSentence(GROUPS[order.group].name))],
             ),
             icon('down'),
           ),
           h(
             'button',
-            { 'data-key': 'dir', title: 'Cliquer pour inverser l’ordre', onclick: () => setSorting({ dir: -order.dir }) },
+            { 'data-key': 'dir', title: t('Click to reverse the order'), onclick: () => setSorting({ dir: -order.dir }) },
             icon('order'),
             SORTS[order.by].orders[order.dir > 0 ? 0 : 1],
           ),
@@ -780,15 +784,15 @@ function renderMain() {
             ? h(
                 'button',
                 { 'data-key': 'fold-all', onclick: () => setCollapsed(names, anyOpen) },
-                anyOpen ? 'Tout replier' : 'Tout déplier',
+                anyOpen ? t('Collapse all') : t('Expand all'),
               )
             : null,
           h(
             'div.seg',
-            { role: 'group', 'aria-label': 'Affichage' },
+            { role: 'group', 'aria-label': t('View') },
             [
-              ['grid', 'Grille'],
-              ['list', 'Liste'],
+              ['grid', t('Grid')],
+              ['list', t('List')],
             ].map(([v, n]) =>
               h(
                 'button',
@@ -804,7 +808,7 @@ function renderMain() {
         ? h(
             'p.empty-hint',
             { vars: { padding: '0 0 16px' } },
-            'Ces programmes ressemblent à des jeux sans certitude. Clic droit pour les garder ou les masquer.',
+            t('These programs look like games, but it is not certain. Right-click to keep or hide them.'),
           )
         : null,
       folders.length && h('div.grid', {}, folders.map(folderTile)),
@@ -834,7 +838,9 @@ function renderMain() {
         ? h(
             'button.more',
             { onclick: () => setSetting('show', 'all') },
-            `Voir aussi ${others} résultat${others > 1 ? 's' : ''} ${s.show === 'missing' ? 'parmi tes jeux installés' : 'parmi tes jeux non installés'}`,
+            s.show === 'missing'
+              ? t('Also show {n} results among your installed games', { n: others })
+              : t('Also show {n} results among your uninstalled games', { n: others }),
           )
         : null,
     ].filter(Boolean),
@@ -848,7 +854,7 @@ function folderOptions(current) {
       h('option', { value: f.id, selected: current === f.id }, `${'\u2003'.repeat(d)}${f.name}`),
       ...walk(f.id, d + 1),
     ]);
-  return [h('option', { value: '' }, 'Aucun'), ...walk(null, 0)];
+  return [h('option', { value: '' }, t('None')), ...walk(null, 0)];
 }
 
 function renderSpot() {
@@ -857,8 +863,8 @@ function renderSpot() {
   if (!g) return box.replaceChildren();
   const info = [
     SOURCES[g.source],
-    g.seconds ? `${duration(g.seconds)} de jeu` : null,
-    g.last ? `Dernière partie : ${ago(g.last).toLowerCase()}` : null,
+    g.seconds ? t('{time} played', { time: duration(g.seconds) }) : null,
+    g.last ? t('Last played: {when}', { when: when(g.last) }) : null,
   ].filter(Boolean);
   const title = (late) => h('h1.title', { class: late ? 'late' : '' }, g.title);
   box.replaceChildren(
@@ -889,15 +895,15 @@ function renderSpot() {
           'button.primary.big',
           { 'data-key': 's-play', onclick: () => launch(g.id) },
           icon(g.missing ? 'download' : 'play'),
-          g.live ? 'En cours' : g.missing ? 'Installer' : 'Jouer',
+          g.live ? t('Running') : g.missing ? t('Install') : t('Play'),
         ),
         iconButton(
           'heart',
-          g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
+          g.favorite ? t('Remove from favorites') : t('Add to favorites'),
           () => api.edit([g.id], { favorite: g.favorite ? null : true }),
           { cls: '.big', 'data-key': 's-fav', 'aria-pressed': String(!!g.favorite) },
         ),
-        iconButton('sliders', ui.sheet ? 'Fermer la fiche' : 'Afficher la fiche', () => (ui.sheet ? closeSheet() : openDetail(g.id)), {
+        iconButton('sliders', ui.sheet ? t('Close details') : t('Show details'), () => (ui.sheet ? closeSheet() : openDetail(g.id)), {
           cls: '.big',
           'data-key': 's-set',
         }),
@@ -957,10 +963,10 @@ function renderDetail() {
         },
         label,
       ),
-      g[key] && h('button.quiet', { onclick: () => edit({ [key]: null }) }, 'Rétablir'),
+      g[key] && h('button.quiet', { onclick: () => edit({ [key]: null }) }, t('Reset')),
     );
   box.replaceChildren(
-    h('div.top', {}, picture(g, true), iconButton('close', 'Fermer la fiche', closeSheet)),
+    h('div.top', {}, picture(g, true), iconButton('close', t('Close details'), closeSheet)),
     h(
       'div.body',
       {},
@@ -985,8 +991,8 @@ function renderDetail() {
         h(
           'div.row',
           {},
-          h('button', { onclick: () => edit({ confirmed: true }) }, 'C’est un jeu'),
-          h('button', { onclick: () => edit({ hidden: true }) }, 'Ce n’est pas un jeu'),
+          h('button', { onclick: () => edit({ confirmed: true }) }, t('This is a game')),
+          h('button', { onclick: () => edit({ hidden: true }) }, t('This is not a game')),
         ),
       h(
         'div.row',
@@ -994,18 +1000,18 @@ function renderDetail() {
         g.live
           ? h(
               'button.primary.big',
-              { 'data-key': 'd-stop', title: 'Arrête le compteur sans fermer le jeu', onclick: () => api.stopTracking(g.id) },
-              'En cours : arrêter le compteur',
+              { 'data-key': 'd-stop', title: t('Stops the timer without closing the game'), onclick: () => api.stopTracking(g.id) },
+              t('Running: stop the timer'),
             )
           : h(
               'button.primary.big',
               { 'data-key': 'd-play', onclick: () => launch(g.id) },
               icon(g.missing ? 'download' : 'play'),
-              g.missing ? 'Installer' : 'Jouer',
+              g.missing ? t('Install') : t('Play'),
             ),
         iconButton(
           'heart',
-          g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
+          g.favorite ? t('Remove from favorites') : t('Add to favorites'),
           () => edit({ favorite: g.favorite ? null : true }),
           { cls: '.big', 'data-key': 'd-fav', 'aria-pressed': String(!!g.favorite) },
         ),
@@ -1014,36 +1020,38 @@ function renderDetail() {
         h(
           'p.note',
           {},
-          `Pas installé. ${SOURCES[g.source]} s’occupe de l’installation, puis le jeu rejoint tes jeux installés au scan suivant.`,
+          t('Not installed. {launcher} handles the installation, then the game joins your installed games at the next scan.', {
+            launcher: SOURCES[g.source],
+          }),
         ),
-      g.note && h('p.note', {}, g.note),
+      g.note && h('p.note', {}, t(g.note)),
       h(
         'dl',
         {},
         h(
           'div',
           {},
-          h('dt', {}, 'Temps de jeu'),
+          h('dt', {}, t('Playtime')),
           h('dd', {}, timeOf(g)),
           !TRACKED.includes(g.source) &&
-            h('button.fix', { 'data-key': 'd-time', onclick: () => fixTime(g) }, g.extraHours ? 'Modifier' : 'Corriger'),
+            h('button.fix', { 'data-key': 'd-time', onclick: () => fixTime(g) }, g.extraHours ? t('Edit') : t('Correct')),
         ),
-        h('div', {}, h('dt', {}, 'Dernière partie'), h('dd', {}, lastOf(g))),
-        g.size ? h('div', {}, h('dt', {}, 'Taille sur le disque'), h('dd', {}, fileSize(g.size))) : '',
-        g.rating ? h('div', {}, h('dt', {}, 'Note de la presse'), h('dd', {}, `${Math.round(g.rating)}/100`)) : '',
+        h('div', {}, h('dt', {}, t('Last played')), h('dd', {}, lastOf(g))),
+        g.size ? h('div', {}, h('dt', {}, t('Size on disk')), h('dd', {}, fileSize(g.size))) : '',
+        g.rating ? h('div', {}, h('dt', {}, t('Critic score')), h('dd', {}, `${Math.round(g.rating)}/100`)) : '',
       ),
       !(hasCover(g) && hasHero(g)) &&
         h(
           'div.colorpick',
           {},
-          h('span', {}, hasCover(g) ? 'Couleur de fond, sans bannière' : 'Couleur, sans jaquette'),
+          h('span', {}, hasCover(g) ? t('Background color, no banner') : t('Color, no cover')),
           h(
             'div',
             {},
             GAME_COLORS.map((c) =>
               h('button', {
                 'data-key': `d-c${c}`,
-                'aria-label': `Couleur ${c}`,
+                'aria-label': t('Color {color}', { color: c }),
                 'aria-pressed': String(g.color === c),
                 vars: { '--c': c },
                 onclick: () => {
@@ -1054,29 +1062,29 @@ function renderDetail() {
             ),
             h(
               'label',
-              { title: 'Choisir n’importe quelle couleur' },
+              { title: t('Pick any color') },
               icon('plus'),
               h('input', {
                 type: 'color',
                 'data-key': 'd-color',
-                'aria-label': 'Couleur personnalisée',
+                'aria-label': t('Custom color'),
                 value: g.color || '#5b6cff',
                 oninput: (e) => previewColor(g.id, e.target.value),
                 onchange: (e) => edit({ color: e.target.value }),
               }),
             ),
-            g.color && h('button.reset', { onclick: () => edit({ color: null }) }, 'Rétablir'),
+            g.color && h('button.reset', { onclick: () => edit({ color: null }) }, t('Reset')),
           ),
         ),
       section(
-        'Rangement',
-        field('Titre', h('input', text('title'))),
+        t('Organization'),
+        field(t('Title'), h('input', text('title'))),
         field(
-          'Dossier',
+          t('Folder'),
           h('select', { 'data-key': 'd-folder', onchange: (e) => edit({ folder: e.target.value || null }) }, folderOptions(g.folder)),
         ),
         field(
-          'Tags, séparés par des virgules',
+          t('Tags, separated by commas'),
           h(
             'input',
             text('tags', {
@@ -1091,29 +1099,33 @@ function renderDetail() {
             }),
           ),
         ),
-        field('Notes', h('textarea', text('notes'))),
+        field(t('Notes'), h('textarea', text('notes'))),
       ),
       !g.missing &&
         section(
-          'Lancement',
+          t('Launch'),
           hasLauncher(g) &&
             field(
-              'Méthode',
+              t('Method'),
               h(
                 'select',
                 { 'data-key': 'd-mode', onchange: (e) => edit({ launchMode: e.target.value || null }) },
                 [
-                  ['', 'Automatique (recommandé)'],
-                  ['direct', 'Toujours directement'],
-                  ['launcher', `Toujours avec ${SOURCES[g.source]}`],
+                  ['', t('Automatic (recommended)')],
+                  ['direct', t('Always directly')],
+                  ['launcher', t('Always with {launcher}', { launcher: SOURCES[g.source] })],
                 ].map(([v, n]) => h('option', { value: v, selected: (g.launchMode || '') === v }, n)),
               ),
             ),
           hasLauncher(g) &&
-            h('p.path', {}, `Automatique : passe discrètement par ${SOURCES[g.source]} si le jeu en a besoin pour te connecter.`),
+            h(
+              'p.path',
+              {},
+              t('Automatic: quietly goes through {launcher} when the game needs it to sign you in.', { launcher: SOURCES[g.source] }),
+            ),
           exes.length
             ? field(
-                'Exécutable',
+                t('Executable'),
                 h(
                   'select',
                   { 'data-key': 'd-exe', onchange: (e) => edit({ exeOverride: e.target.value === base.exe ? null : e.target.value }) },
@@ -1129,10 +1141,10 @@ function renderDetail() {
                 if (p) edit({ exeOverride: p });
               },
             },
-            'Choisir un autre fichier',
+            t('Choose another file'),
           ),
           field(
-            'Arguments de lancement',
+            t('Launch arguments'),
             h(
               'input',
               text('args', {
@@ -1150,17 +1162,17 @@ function renderDetail() {
               checked: !!g.admin,
               onchange: (e) => edit({ admin: e.target.checked || null }),
             }),
-            'Lancer en administrateur',
+            t('Run as administrator'),
           ),
           h('p.path', {}, exe || g.root),
         ),
-      section('Images', image('cover', 'Changer la jaquette'), image('hero', 'Changer la bannière')),
+      section(t('Images'), image('cover', t('Change cover')), image('hero', t('Change banner'))),
       h(
         'div.row',
         {},
-        !g.missing && h('button.quiet', { onclick: () => api.openFolder(g.id) }, 'Ouvrir l’emplacement'),
-        h('button.quiet', { onclick: () => edit({ hidden: g.hidden ? null : true }) }, g.hidden ? 'Réafficher' : 'Masquer'),
-        g.source === 'manual' && h('button.quiet', { onclick: () => removeManual(g) }, 'Retirer'),
+        !g.missing && h('button.quiet', { onclick: () => api.openFolder(g.id) }, t('Open location')),
+        h('button.quiet', { onclick: () => edit({ hidden: g.hidden ? null : true }) }, g.hidden ? t('Unhide') : t('Hide')),
+        g.source === 'manual' && h('button.quiet', { onclick: () => removeManual(g) }, t('Remove')),
       ),
     ),
   );
@@ -1176,10 +1188,10 @@ function renderSelection() {
     ui.selected.clear();
   };
   box.replaceChildren(
-    h('b', {}, `${ids.length} sélectionné${ids.length > 1 ? 's' : ''}`),
-    h('button', { onclick: (e) => moveMenu(e, ids) }, 'Déplacer'),
-    h('button', { onclick: () => done({ favorite: true }) }, 'Favoris'),
-    h('button', { onclick: () => done({ hidden: true }) }, 'Masquer'),
+    h('b', {}, t('{n} selected', { n: ids.length })),
+    h('button', { onclick: (e) => moveMenu(e, ids) }, t('Move')),
+    h('button', { onclick: () => done({ favorite: true }) }, t('Favorites')),
+    h('button', { onclick: () => done({ hidden: true }) }, t('Hide')),
     h(
       'button',
       {
@@ -1188,7 +1200,7 @@ function renderSelection() {
           render();
         },
       },
-      'Annuler',
+      t('Cancel'),
     ),
   );
 }
@@ -1254,31 +1266,40 @@ async function launch(id, mode) {
   clearTimeout(clickTimer);
   const g = byId(id);
   if (g.missing) {
-    toast(`${SOURCES[g.source]} ouvre l’installation de ${g.title}.`);
+    toast(t('{launcher} is opening the installation of {game}.', { launcher: SOURCES[g.source], game: g.title }));
     const r = await api.install(id);
     if (r?.error) toast(r.error);
     return;
   }
-  if (g.live) return toast(`${g.title} est déjà en cours.`);
-  toast(`Lancement de ${g.title}`);
+  if (g.live) return toast(t('{game} is already running.', { game: g.title }));
+  toast(t('Launching {game}', { game: g.title }));
   const r = await api.launch(id, mode);
-  if (r?.used === 'launcher') toast(`${SOURCES[g.source]} ouvre le jeu avec ton compte.`);
+  if (r?.used === 'launcher') toast(t('{launcher} is opening the game with your account.', { launcher: SOURCES[g.source] }));
   if (r?.error)
     toast(
       r.error,
-      hasLauncher(g) && mode !== 'launcher' ? { label: `Lancer avec ${SOURCES[g.source]}`, run: () => launch(id, 'launcher') } : null,
+      hasLauncher(g) && mode !== 'launcher'
+        ? { label: t('Launch with {launcher}', { launcher: SOURCES[g.source] }), run: () => launch(id, 'launcher') }
+        : null,
     );
 }
 function moveTo(ids, folder) {
   api.edit(ids, { folder });
   ui.selected.clear();
-  const name = folder ? S.folders.find((f) => f.id === folder)?.name : 'la bibliothèque';
-  toast(`${ids.length > 1 ? `${ids.length} jeux déplacés` : 'Jeu déplacé'} dans ${name}.`);
+  const name = S.folders.find((f) => f.id === folder)?.name;
+  toast(
+    name ? t('{n} games moved to “{folder}”.', { n: ids.length, folder: name }) : t('{n} games moved to the library.', { n: ids.length }),
+  );
 }
 const GAME_COLORS = ['#e5383b', '#f3722c', '#f9b233', '#4caf50', '#14a89a', '#2f80ed', '#7b4dff', '#e94b9c', '#6b7280', '#1c2030'];
 const FOLDER_COLORS = ['#f0553a', '#e0a33a', '#8fae4a', '#45b09c', '#4f8fc4', '#a27bc7', '#d77a9a', '#9a978f'];
 async function newFolder(parent, gameIds) {
-  const r = await ask({ title: 'Nouveau dossier', value: '', color: FOLDER_COLORS[S.folders.length % FOLDER_COLORS.length], ok: 'Créer' });
+  const r = await ask({
+    title: t('New folder'),
+    value: '',
+    color: FOLDER_COLORS[S.folders.length % FOLDER_COLORS.length],
+    ok: t('Create'),
+  });
   if (!r) return;
   const f = await api.saveFolder({ name: r.value, color: r.color, parent });
   if (f && gameIds) {
@@ -1287,7 +1308,13 @@ async function newFolder(parent, gameIds) {
   }
 }
 async function removeManual(g) {
-  if (await ask({ title: `Retirer ${g.title} ?`, text: 'Le jeu quitte Monolith. Ses fichiers restent sur ton disque.', ok: 'Retirer' })) {
+  if (
+    await ask({
+      title: t('Remove {game}?', { game: g.title }),
+      text: t('The game leaves Monolith. Its files stay on your drive.'),
+      ok: t('Remove'),
+    })
+  ) {
     ui.detail = null;
     api.removeManual(g.id);
   }
@@ -1298,19 +1325,19 @@ async function addGames(kind) {
 }
 function added(r) {
   if (!r) return;
-  if (r.rejected) toast(`${r.rejected} élément${r.rejected > 1 ? 's' : ''} ignoré${r.rejected > 1 ? 's' : ''} : aucun jeu trouvé dedans.`);
+  if (r.rejected) toast(t('{n} items skipped: no game found inside.', { n: r.rejected }));
   if (r.ids.length) {
-    toast(r.ids.length > 1 ? `${r.ids.length} jeux ajoutés.` : 'Jeu ajouté.');
+    toast(t('{n} games added.', { n: r.ids.length }));
     setTimeout(() => openDetail(r.ids[0]), 60);
   }
 }
 function addMenu(e) {
   e.stopPropagation?.();
   menu(e, [
-    ['Un fichier (.exe, raccourci, .bat)', () => addGames('file')],
-    ['Un dossier de jeu', () => addGames('folder')],
+    [t('A file (.exe, shortcut, .bat)'), () => addGames('file')],
+    [t('A game folder'), () => addGames('folder')],
     null,
-    ['Un dossier de rangement', () => newFolder(ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null)],
+    [t('A library folder'), () => newFolder(ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null)],
   ]);
 }
 
@@ -1333,12 +1360,12 @@ function drawSortPanel() {
     keepFocus(box, drawSortPanel);
   };
   box.replaceChildren(
-    h('h3', {}, 'Trier par'),
+    h('h3', {}, t('Sort by')),
     chips(SORTS, o.by, (by) => change({ by, dir: 1 }), 'by'),
-    h('h3', {}, 'Ordre'),
+    h('h3', {}, t('Order')),
     h(
       'div.seg',
-      { role: 'group', 'aria-label': 'Ordre' },
+      { role: 'group', 'aria-label': t('Order') },
       s.orders.map((n, i) =>
         h(
           'button',
@@ -1347,12 +1374,12 @@ function drawSortPanel() {
         ),
       ),
     ),
-    h('h3', {}, 'Regrouper par'),
+    h('h3', {}, t('Group by')),
     chips(GROUPS, o.group, (group) => change({ group }), 'group'),
     h(
       'label.setting',
       {},
-      h('span', {}, 'Favoris en premier'),
+      h('span', {}, t('Favorites first')),
       h('input', {
         type: 'checkbox',
         'data-key': 'fav-first',
@@ -1360,7 +1387,7 @@ function drawSortPanel() {
         onchange: (e) => change({ favFirst: e.target.checked }),
       }),
     ),
-    OWN_SORT[ui.nav] && !ui.q ? h('p.path', {}, 'Ce tri ne concerne que cette vue.') : '',
+    OWN_SORT[ui.nav] && !ui.q ? h('p.path', {}, t('This sorting only applies to this view.')) : '',
   );
 }
 function closeSortPanel() {
@@ -1430,8 +1457,8 @@ function moveMenu(e, ids) {
   menu(at, [
     ...walk(null, 0),
     S.folders.length ? null : false,
-    ['Nouveau dossier…', () => newFolder(null, ids)],
-    ['Sortir du dossier', () => moveTo(ids, null)],
+    [t('New folder…'), () => newFolder(null, ids)],
+    [t('Take out of the folder'), () => moveTo(ids, null)],
   ]);
 }
 function gameMenu(e, g) {
@@ -1441,40 +1468,40 @@ function gameMenu(e, g) {
       ui.selected.clear();
     };
   menu(e, [
-    [g.missing ? `Installer avec ${SOURCES[g.source]}` : 'Jouer', () => launch(g.id)],
-    hasLauncher(g) ? [`Lancer avec ${SOURCES[g.source]}`, () => launch(g.id, 'launcher')] : false,
+    [g.missing ? t('Install with {launcher}', { launcher: SOURCES[g.source] }) : t('Play'), () => launch(g.id)],
+    hasLauncher(g) ? [t('Launch with {launcher}', { launcher: SOURCES[g.source] }), () => launch(g.id, 'launcher')] : false,
     null,
-    g.review ? ['C’est un jeu : garder', () => edit({ confirmed: true })] : false,
-    [g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', () => edit({ favorite: g.favorite ? null : true })],
-    ['Déplacer vers un dossier…', () => moveMenu(e, ids)],
-    ['Personnaliser ce jeu', () => openDetail(g.id)],
+    g.review ? [t('This is a game: keep it'), () => edit({ confirmed: true })] : false,
+    [g.favorite ? t('Remove from favorites') : t('Add to favorites'), () => edit({ favorite: g.favorite ? null : true })],
+    [t('Move to a folder…'), () => moveMenu(e, ids)],
+    [t('Customize this game'), () => openDetail(g.id)],
     null,
-    g.missing ? false : ['Ouvrir l’emplacement', () => api.openFolder(g.id)],
-    [g.hidden ? 'Réafficher' : 'Masquer', () => edit({ hidden: g.hidden ? null : true })],
-    g.source === 'manual' ? ['Retirer de Monolith', () => removeManual(g)] : false,
+    g.missing ? false : [t('Open location'), () => api.openFolder(g.id)],
+    [g.hidden ? t('Unhide') : t('Hide'), () => edit({ hidden: g.hidden ? null : true })],
+    g.source === 'manual' ? [t('Remove from Monolith'), () => removeManual(g)] : false,
   ]);
 }
 function folderMenu(e, f) {
   menu(e, [
-    ['Ouvrir', () => go(`folder:${f.id}`)],
-    ['Nouveau sous-dossier', () => newFolder(f.id)],
+    [t('Open'), () => go(`folder:${f.id}`)],
+    [t('New subfolder'), () => newFolder(f.id)],
     [
-      'Renommer ou recolorer',
+      t('Rename or recolor'),
       async () => {
-        const r = await ask({ title: 'Modifier le dossier', value: f.name, color: f.color || FOLDER_COLORS[0], ok: 'Enregistrer' });
+        const r = await ask({ title: t('Edit folder'), value: f.name, color: f.color || FOLDER_COLORS[0], ok: t('Save') });
         if (r) api.saveFolder({ ...f, name: r.value, color: r.color });
       },
     ],
-    f.parent ? ['Sortir de son dossier parent', () => api.saveFolder({ ...f, parent: null })] : false,
+    f.parent ? [t('Take out of its parent folder'), () => api.saveFolder({ ...f, parent: null })] : false,
     null,
     [
-      'Supprimer le dossier',
+      t('Delete folder'),
       async () => {
         if (
           await ask({
-            title: `Supprimer « ${f.name} » ?`,
-            text: 'Ses jeux et sous-dossiers remontent d’un niveau. Rien n’est effacé du disque.',
-            ok: 'Supprimer',
+            title: t('Delete “{folder}”?', { folder: f.name }),
+            text: t('Its games and subfolders move up one level. Nothing is deleted from your drive.'),
+            ok: t('Delete'),
           })
         )
           api.deleteFolder(f.id);
@@ -1482,42 +1509,47 @@ function folderMenu(e, f) {
     ],
   ]);
 }
-// « 312 h 30 », « 312h », « 312,5 » ou « 45 min » -> secondes
+// « 312 h 30 », « 312h 30m », « 312,5 », « 312 Std. 30 Min. », « 312 ч 30 мин », « 45 min » -> secondes
 function parseTime(text) {
-  const t = String(text)
+  const s = String(text)
     .toLowerCase()
+    .replace(/(\d)[\s,.\u00a0\u202f](?=\d{3}(?!\d))/g, '$1') // « 3 779h » : séparateur des milliers
     .replace(',', '.')
-    .replace(/(\d)\s+(?=\d{3}(?!\d))/g, '$1')
-    .trim(); // « 3 779h » : l'espace des milliers
-  const m = t.match(/^(\d+(?:\.\d+)?)\s*(?:h(?:eures?)?\s*(?:(\d+)\s*(?:m(?:in(?:utes?)?)?)?)?)?$/),
-    min = t.match(/^(\d+)\s*m(?:in(?:utes?)?)?$/);
-  return min ? min[1] * 60 : m ? Math.round(m[1] * 3600 + (m[2] || 0) * 60) : null;
+    .replace(/(?<=\d)\s*(?:小时|std\.?|heures?|horas?|hours?|hrs?|часов|часа|час|ч\.?|h)(?![a-zа-я])\s*/g, 'h')
+    .replace(/(?<=\d)\s*(?:分钟|分|minutes?|minuten|minutos?|мин\.?|min\.?|м|m)(?![a-zа-я])/g, 'm')
+    .trim();
+  const hours = s.match(/^(\d+(?:\.\d+)?)(?:h(?:(\d+)m?)?)?$/),
+    minutes = s.match(/^(\d+)m$/);
+  return minutes ? minutes[1] * 60 : hours ? Math.round(hours[1] * 3600 + (hours[2] || 0) * 60) : null;
 }
 // L'utilisateur recopie le vrai total ; Monolith garde l'écart et continue d'ajouter les parties suivantes.
 async function fixTime(g) {
-  const where = g.source === 'disk' || g.source === 'manual' || g.source === 'autre' ? 'le jeu' : SOURCES[g.source];
+  const example = duration(312 * 3600 + 30 * 60);
+  const shown = ['disk', 'manual', 'autre'].includes(g.source)
+    ? t('Copy the total shown by the game, for example “{example}”.', { example })
+    : t('Copy the total shown by {launcher}, for example “{example}”.', { launcher: SOURCES[g.source], example });
   const r = await ask({
-    title: 'Temps de jeu réel',
-    text: `Recopie le total affiché par ${where}, par exemple « 312 h 30 ». Tes prochaines parties s’y ajouteront. Laisse vide pour revenir au calcul automatique.`,
-    value: g.seconds ? `${Math.floor(g.seconds / 3600)} h ${String(Math.floor((g.seconds % 3600) / 60)).padStart(2, '0')}` : '',
-    ok: 'Enregistrer',
-    label: 'Temps de jeu',
+    title: t('Actual playtime'),
+    text: `${shown} ${t('Your next sessions will be added to it. Leave empty to go back to automatic tracking.')}`,
+    value: g.seconds >= 60 ? duration(g.seconds) : '',
+    ok: t('Save'),
+    label: t('Playtime'),
     optional: true,
   });
   if (!r) return;
   if (!r.value) return api.edit([g.id], { extraHours: null });
   const seconds = parseTime(r.value);
-  if (seconds === null) return toast('Je n’ai pas compris cette durée. Écris par exemple 312 h 30.');
+  if (seconds === null) return toast(t('This duration was not understood. Try for example {example}.', { example }));
   api.edit([g.id], { extraHours: (seconds - byId(g.id).counted) / 3600 || null });
 }
-function ask({ title, text, value, color, ok, label = 'Nom', optional = false }) {
+function ask({ title, text, value, color, ok, label = t('Name'), optional = false }) {
   const d = $('#ask');
   return new Promise((resolve) => {
     let result = null,
       chosen = color;
     const input =
       value !== undefined &&
-      h('input', { value, maxlength: 80, 'aria-label': label, placeholder: optional ? 'Automatique' : 'Nom du dossier' });
+      h('input', { value, maxlength: 80, 'aria-label': label, placeholder: optional ? t('Automatic') : t('Folder name') });
     const colors =
       color &&
       h(
@@ -1526,7 +1558,7 @@ function ask({ title, text, value, color, ok, label = 'Nom', optional = false })
         FOLDER_COLORS.map((c) =>
           h('button', {
             type: 'button',
-            'aria-label': `Couleur ${c}`,
+            'aria-label': t('Color {color}', { color: c }),
             'aria-pressed': String(c === color),
             vars: { '--c': c },
             onclick: (e) => {
@@ -1551,7 +1583,7 @@ function ask({ title, text, value, color, ok, label = 'Nom', optional = false })
         text && h('p', {}, text),
         input,
         colors,
-        h('div.row', {}, h('button', { type: 'button', onclick: () => d.close() }, 'Annuler'), h('button.primary', {}, ok)),
+        h('div.row', {}, h('button', { type: 'button', onclick: () => d.close() }, t('Cancel')), h('button.primary', {}, ok)),
       ),
     );
     d.onclose = () => resolve(result);
@@ -1585,6 +1617,12 @@ function toast(text, action) {
 
 let saveTimer;
 const pending = {};
+async function flushSettings() {
+  clearTimeout(saveTimer);
+  const patch = { ...pending };
+  for (const k of Object.keys(pending)) delete pending[k];
+  return Object.keys(patch).length ? api.saveSettings(patch) : true;
+}
 function setSetting(key, value, redraw = true) {
   S.settings[key] = value;
   pending[key] = value;
@@ -1592,9 +1630,7 @@ function setSetting(key, value, redraw = true) {
   if (redraw) render();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    const p = { ...pending };
-    for (const k of Object.keys(pending)) delete pending[k];
-    if ((await api.saveSettings(p)) === false) toast('Ce raccourci clavier est refusé ou déjà pris par un autre programme.');
+    if ((await flushSettings()) === false) toast(t('This keyboard shortcut is refused or already used by another program.'));
   }, 300);
 }
 const row = (label, control, help) => h('label.setting', {}, h('span', {}, label, help && h('small', {}, help)), control);
@@ -1662,7 +1698,7 @@ function pathList(k, label, help) {
                 drawSettings();
               },
             },
-            'Retirer',
+            t('Remove'),
           ),
         ),
       ),
@@ -1677,7 +1713,7 @@ function pathList(k, label, help) {
             }
           },
         },
-        'Ajouter un dossier',
+        t('Add a folder'),
       ),
     ),
   );
@@ -1708,14 +1744,14 @@ function setDesign(k) {
 // Clé Steam : utilisé par les réglages et par l'assistant de premier lancement.
 const librarySize = (k, empty) => {
   const x = S.ownedInfo[k];
-  return x?.error ? x.error : x?.total ? `${x.total} jeu${x.total > 1 ? 'x' : ''} dans ta bibliothèque` : empty;
+  return x?.error ? x.error : x?.total ? t('{n} games in your library', { n: x.total }) : empty;
 };
 function steamBlock() {
   const input = h('input', {
     type: 'password',
     'data-key': 'steam-key',
-    placeholder: 'Colle ta clé ici',
-    'aria-label': 'Clé Steam',
+    placeholder: t('Paste your key here'),
+    'aria-label': t('Steam key'),
     autocomplete: 'off',
     spellcheck: 'false',
   });
@@ -1723,24 +1759,24 @@ function steamBlock() {
     e.preventDefault();
     const b = $('#steam-form .primary');
     b.disabled = true;
-    b.textContent = 'Vérification…';
+    b.textContent = t('Checking…');
     const r = await api.setSteamKey(input.value);
     if (r.error) {
       b.disabled = false;
-      b.textContent = 'Enregistrer';
+      b.textContent = t('Save');
       return toast(r.error);
     }
-    toast(`${r.total} jeux Steam trouvés.`);
+    toast(t('{n} Steam games found.', { n: r.total }));
     setTimeout(drawSettings, 120);
   };
   return [
     h('h2', {}, 'Steam'),
     S.hasSteamKey
-      ? h('p.path', {}, librarySize('steam', 'Clé enregistrée. La liste arrive au prochain scan.'))
+      ? h('p.path', {}, librarySize('steam', t('Key saved. The list arrives at the next scan.')))
       : h(
           'p.path',
           {},
-          'Steam demande une clé gratuite pour donner ta liste. Ouvre la page, écris « monolith » comme nom de domaine, puis copie la clé obtenue.',
+          t('Steam asks for a free key to share your list. Open the page, type “monolith” as the domain name, then copy the key you get.'),
         ),
     S.hasSteamKey
       ? h(
@@ -1752,9 +1788,9 @@ function steamBlock() {
               onclick: async () => {
                 if (
                   await ask({
-                    title: 'Retirer la clé Steam ?',
-                    text: 'Tes jeux Steam non installés disparaissent de Monolith. Pour annuler la clé elle-même, passe par la page Steam.',
-                    ok: 'Retirer',
+                    title: t('Remove the Steam key?'),
+                    text: t('Your uninstalled Steam games disappear from Monolith. To revoke the key itself, use the Steam page.'),
+                    ok: t('Remove'),
                   })
                 ) {
                   await api.removeSteamKey();
@@ -1762,28 +1798,30 @@ function steamBlock() {
                 }
               },
             },
-            'Retirer la clé',
+            t('Remove key'),
           ),
-          h('button.quiet', { onclick: () => api.openSteamKeyPage() }, 'Page Steam'),
+          h('button.quiet', { onclick: () => api.openSteamKeyPage() }, t('Steam page')),
         )
       : h(
           'form',
           { id: 'steam-form', class: 'paths', onsubmit: save },
-          h('button', { type: 'button', onclick: () => api.openSteamKeyPage() }, 'Ouvrir la page Steam'),
+          h('button', { type: 'button', onclick: () => api.openSteamKeyPage() }, t('Open the Steam page')),
           input,
-          h('button.primary', {}, 'Enregistrer'),
+          h('button.primary', {}, t('Save')),
         ),
     h(
       'p.path',
       {},
-      'La clé reste sur ce PC, chiffrée par Windows. Elle ne sert qu’à lire ta liste de jeux et n’est jamais incluse dans une sauvegarde exportée.',
+      t(
+        'The key stays on this PC, encrypted by Windows. It is only used to read your game list and is never included in an exported backup.',
+      ),
     ),
   ];
 }
 
 const TABS = {
   design: [
-    'Design',
+    t('Design'),
     () => [
       h(
         'div.designs',
@@ -1800,12 +1838,12 @@ const TABS = {
       h(
         'p.path',
         {},
-        'Choisir un design règle aussi ses couleurs, ses polices et ses cartes. Tu peux tout modifier ensuite dans les autres onglets.',
+        t('Choosing a design also sets its colors, fonts and cards. You can change everything afterwards in the other tabs.'),
       ),
     ],
   ],
   theme: [
-    'Couleurs',
+    t('Colors'),
     () => [
       h(
         'div.themes',
@@ -1828,12 +1866,12 @@ const TABS = {
           ),
         ),
       ),
-      h('h2', {}, 'Ajuster'),
+      h('h2', {}, t('Fine-tune')),
       ...[
-        ['accent', 'Accent'],
-        ['bg', 'Fond'],
-        ['surface', 'Panneaux'],
-        ['text', 'Texte'],
+        ['accent', t('Accent')],
+        ['bg', t('Background')],
+        ['surface', t('Panels')],
+        ['text', t('Text')],
       ].map(([k, n]) =>
         row(
           n,
@@ -1844,33 +1882,33 @@ const TABS = {
           }),
         ),
       ),
-      h('h2', {}, 'Typographie'),
+      h('h2', {}, t('Typography')),
       h(
         'datalist',
         { id: 'fonts' },
         FONTS.map((f) => h('option', { value: f })),
       ),
-      fontRow('titleFont', 'Police des titres'),
-      fontRow('bodyFont', 'Police du texte'),
-      range('uiScale', 'Taille de l’interface', 80, 150, ' %', 5),
+      fontRow('titleFont', t('Title font')),
+      fontRow('bodyFont', t('Text font')),
+      range('uiScale', t('Interface size'), 80, 150, ' %', 5),
     ],
   ],
   grid: [
-    'Grille',
+    t('Grid'),
     () => [
-      choice('view', 'Affichage', { grid: 'Grille', list: 'Liste' }),
-      choice('ratio', 'Format des cartes', { portrait: 'Portrait', landscape: 'Paysage', square: 'Carré' }),
-      range('cardWidth', 'Largeur des cartes', 90, 380, ' px', 2),
-      range('gap', 'Espacement', 0, 48, ' px'),
-      range('radius', 'Arrondi des angles', 0, 28, ' px'),
-      choice('hover', 'Effet au survol', { lift: 'Soulever', zoom: 'Agrandir', glow: 'Halo', none: 'Aucun' }),
-      toggle('showTitles', 'Afficher les titres'),
-      toggle('showSource', 'Afficher la provenance'),
-      toggle('foldersFirst', 'Ranger les jeux dans leurs dossiers', 'Sinon, la bibliothèque les montre tous.'),
+      choice('view', t('View'), { grid: t('Grid'), list: t('List') }),
+      choice('ratio', t('Card format'), { portrait: t('Portrait'), landscape: t('Landscape'), square: t('Square') }),
+      range('cardWidth', t('Card width'), 90, 380, ' px', 2),
+      range('gap', t('Spacing'), 0, 48, ' px'),
+      range('radius', t('Corner rounding'), 0, 28, ' px'),
+      choice('hover', t('Hover effect'), { lift: t('Lift'), zoom: t('Zoom'), glow: t('Glow'), none: t('None') }),
+      toggle('showTitles', t('Show titles')),
+      toggle('showSource', t('Show source')),
+      toggle('foldersFirst', t('Keep games inside their folders'), t('Otherwise, the library shows them all.')),
     ],
   ],
   background: [
-    'Fond',
+    t('Background'),
     () => [
       h(
         'div.paths',
@@ -1886,7 +1924,7 @@ const TABS = {
               }
             },
           },
-          S.settings.background ? 'Changer l’image de fond' : 'Choisir une image de fond',
+          S.settings.background ? t('Change background image') : t('Choose a background image'),
         ),
         S.settings.background &&
           h(
@@ -1897,92 +1935,99 @@ const TABS = {
                 drawSettings();
               },
             },
-            'Retirer l’image',
+            t('Remove image'),
           ),
       ),
-      range('bgDim', 'Assombrissement', 0, 95, ' %'),
-      range('bgBlur', 'Flou', 0, 40, ' px'),
-      toggle('gameBackdrop', 'Fond du jeu sélectionné', 'Affiche l’illustration du jeu ouvert derrière la bibliothèque.'),
+      range('bgDim', t('Dimming'), 0, 95, ' %'),
+      range('bgBlur', t('Blur'), 0, 40, ' px'),
+      toggle('gameBackdrop', t('Selected game as background'), t('Shows the artwork of the open game behind the library.')),
     ],
   ],
   layout: [
-    'Disposition',
+    t('Layout'),
     () => [
       choice(
         'sidebar',
-        'Navigation',
+        t('Navigation'),
         S.settings.design === 'cinema'
-          ? { left: 'Affichée', hidden: 'Masquée' }
-          : { left: 'À gauche', right: 'À droite', hidden: 'Masquée' },
+          ? { left: t('Visible'), hidden: t('Hidden|menu') }
+          : { left: t('Left'), right: t('Right'), hidden: t('Hidden|menu') },
       ),
-      S.settings.design !== 'cinema' && toggle('showHero', 'Bannière du dernier jeu'),
-      toggle('showClock', 'Horloge'),
-      toggle('animations', 'Animations'),
-      toggle('startFullscreen', 'Démarrer en plein écran', 'F11 pour basculer à tout moment.'),
+      S.settings.design !== 'cinema' && toggle('showHero', t('Last game banner')),
+      toggle('showClock', t('Clock')),
+      toggle('animations', t('Animations')),
+      toggle('startFullscreen', t('Start in full screen'), t('Press F11 to toggle at any time.')),
     ],
   ],
   behavior: [
-    'Comportement',
+    t('Behavior'),
     () => [
-      choice('onLaunch', 'Au lancement d’un jeu', {
-        minimize: 'Réduire Monolith',
-        tray: 'Cacher près de l’horloge',
-        none: 'Ne rien faire',
+      choice('onLaunch', t('When a game starts'), {
+        minimize: t('Minimize Monolith'),
+        tray: t('Hide to the system tray'),
+        none: t('Do nothing'),
       }),
-      toggle('restoreAfter', 'Revenir quand le jeu se ferme'),
-      toggle('closeToTray', 'Rester actif après fermeture', 'Monolith reste près de l’horloge Windows.'),
-      toggle('autostart', 'Démarrer avec Windows'),
+      toggle('restoreAfter', t('Come back when the game closes')),
+      toggle('closeToTray', t('Keep running after closing'), t('Monolith stays in the Windows system tray.')),
+      toggle('autostart', t('Start with Windows')),
       row(
-        'Raccourci global',
-        h('input', { value: S.settings.shortcut, placeholder: 'Clique, puis tape', readonly: true, onkeydown: shortcutKey }),
-        'Affiche Monolith depuis n’importe où. Suppr pour effacer.',
+        t('Global shortcut'),
+        h('input', { value: S.settings.shortcut, placeholder: t('Click, then type'), readonly: true, onkeydown: shortcutKey }),
+        t('Shows Monolith from anywhere. Press Delete to clear.'),
       ),
     ],
   ],
   accounts: [
-    'Mes jeux',
+    t('My games'),
     () => [
-      toggle('ownedGames', 'Afficher mes jeux non installés', 'Tes jeux achetés, même jamais installés. Aucun mot de passe n’est demandé.'),
+      toggle('ownedGames', t('Show my uninstalled games'), t('Games you bought, even if never installed. No password is ever asked for.')),
       h('h2', {}, 'Epic Games'),
-      h('p.path', {}, librarySize('epic', 'Aucune bibliothèque trouvée. Ouvre Epic une fois, puis relance un scan.')),
+      h('p.path', {}, librarySize('epic', t('No library found. Open Epic once, then run a scan again.'))),
       h('h2', {}, 'GOG'),
-      h('p.path', {}, librarySize('gog', 'Aucune bibliothèque trouvée. Ouvre GOG Galaxy une fois, puis relance un scan.')),
+      h('p.path', {}, librarySize('gog', t('No library found. Open GOG Galaxy once, then run a scan again.'))),
       ...steamBlock(),
     ],
   ],
   scan: [
-    'Scan',
+    t('Scan'),
     () => [
-      h('p.path', {}, S.lastScan ? `Dernier scan : ${new Date(S.lastScan).toLocaleString('fr-FR')}` : 'Aucun scan pour l’instant.'),
-      toggle('scanOnStart', 'Scanner au démarrage'),
-      toggle('removable', 'Inclure les clés et disques amovibles'),
+      h(
+        'p.path',
+        {},
+        S.lastScan
+          ? t('Last scan: {date}', { date: new Date(S.lastScan).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' }) })
+          : t('No scan yet.'),
+      ),
+      toggle('scanOnStart', t('Scan at startup')),
+      toggle('removable', t('Include removable drives')),
       toggle(
         'onlineArt',
-        'Chercher les images et les infos en ligne',
-        'Envoie le nom ou l’identifiant de tes jeux à Steam, Epic et GOG, pour les images, le genre, la date de sortie et la note.',
+        t('Look up images and info online'),
+        t('Sends the name or ID of your games to Steam, Epic and GOG to get images, genre, release date and score.'),
       ),
       h(
         'button',
         {
           onclick: () => {
             api.fetchArt();
-            toast('Recherche des jaquettes manquantes.');
+            toast(t('Looking for missing covers.'));
           },
         },
-        'Relancer la recherche de jaquettes',
+        t('Look for covers again'),
       ),
-      pathList('scanPaths', 'Dossiers à scanner', 'Vide : tous les disques.'),
-      pathList('excluded', 'Dossiers à ignorer', 'Leur contenu n’apparaît jamais.'),
+      pathList('scanPaths', t('Folders to scan'), t('Empty: all drives.')),
+      pathList('excluded', t('Folders to ignore'), t('Their content never appears.')),
     ],
   ],
+  language: [t('Language'), () => [languageButtons(), h('p.path', {}, t('The change is immediate. Your games and settings are kept.'))]],
   advanced: [
-    'Avancé',
+    t('Advanced'),
     () => [
       h(
         'label',
         {},
-        h('b', {}, 'CSS libre'),
-        h('p.path', {}, 'Change n’importe quel élément. Exemple : .card .name { text-align: center }'),
+        h('b', {}, t('Custom CSS')),
+        h('p.path', {}, t('Changes any element. Example: .card .name { text-align: center }')),
         h('textarea#css', {
           id: 'css',
           value: S.settings.customCss,
@@ -1990,7 +2035,7 @@ const TABS = {
           oninput: (e) => setSetting('customCss', e.target.value, false),
         }),
       ),
-      h('h2', {}, 'Sauvegarde'),
+      h('h2', {}, t('Backup')),
       h(
         'div.paths',
         {},
@@ -1998,10 +2043,10 @@ const TABS = {
           'button',
           {
             onclick: async () => {
-              if (await api.exportData()) toast('Sauvegarde exportée.');
+              if (await api.exportData()) toast(t('Backup exported.'));
             },
           },
-          'Exporter mes réglages et dossiers',
+          t('Export my settings and folders'),
         ),
         h(
           'button',
@@ -2011,15 +2056,15 @@ const TABS = {
               if (r?.error) toast(r.error);
               else if (r) {
                 drawSettings();
-                toast('Sauvegarde importée.');
+                toast(t('Backup imported.'));
               }
             },
           },
-          'Importer une sauvegarde',
+          t('Import a backup'),
         ),
       ),
-      h('h2', {}, 'Assistant'),
-      h('div.paths', {}, h('button', { onclick: () => openSetup() }, 'Refaire la configuration guidée')),
+      h('h2', {}, t('Setup guide')),
+      h('div.paths', {}, h('button', { onclick: () => openSetup() }, t('Run the setup guide again'))),
       h('p.path', {}, `Monolith ${S.version}`),
     ],
   ],
@@ -2053,8 +2098,8 @@ function drawSettings() {
     h(
       'header',
       {},
-      h('h1', {}, 'Personnaliser'),
-      iconButton('close', 'Fermer', () => d.close()),
+      h('h1', {}, t('Customize')),
+      iconButton('close', t('Close'), () => d.close()),
     ),
     h(
       'div.tabs',
@@ -2177,7 +2222,7 @@ function pollPad() {
   requestAnimationFrame(pollPad);
 }
 addEventListener('gamepadconnected', () => {
-  toast('Manette prête. A : jouer, X : fiche, Y : favori, B : retour.');
+  toast(t('Controller ready. A: play, X: details, Y: favorite, B: back.'));
   if (!padAt) {
     padAt = 1;
     pollPad();
@@ -2239,37 +2284,43 @@ api.on((e) => {
   if (e.type === 'scan-start') {
     found = 0;
     S.scanning = true;
-    scanText('Lecture des lanceurs installés…');
+    scanText(t('Reading installed launchers…'));
     render();
   }
   if (e.type === 'game') {
     found++;
-    scanText(`${found} jeux trouvés. Dernier : ${e.game.title}`);
+    scanText(`${t('{n} games found.', { n: found })} ${t('Latest: {game}', { game: e.game.title })}`);
   }
-  if (e.type === 'progress') scanText(`${found} jeux trouvés. ${e.count.toLocaleString('fr-FR')} dossiers parcourus : ${e.dir}`);
+  if (e.type === 'progress')
+    scanText(`${t('{n} games found.', { n: found })} ${t('{n} folders checked: {folder}', { n: e.count, folder: e.dir })}`);
   if (e.type === 'scan-done') {
     scanText(null);
     if (setupOpen()) setTimeout(() => keepFocus($('#setup'), drawSetup), 150);
-    if (e.cancelled) toast('Scan arrêté. Les jeux déjà connus sont conservés.');
-    else if (e.first) toast(`${e.total} jeux trouvés en ${Math.round(e.ms / 1000)} s.`);
-    else if (e.added) toast(`${e.added} nouveau${e.added > 1 ? 'x' : ''} jeu${e.added > 1 ? 'x' : ''} trouvé${e.added > 1 ? 's' : ''}.`);
+    if (e.cancelled) toast(t('Scan stopped. Games already known are kept.'));
+    else if (e.first) toast(t('{n} games found in {seconds} s.', { n: e.total, seconds: Math.round(e.ms / 1000) }));
+    else if (e.added) toast(t('{n} new games found.', { n: e.added }));
     for (const x of e.errors) toast(x);
   }
   if (e.type === 'scan-error') {
     scanText(null);
-    toast(`Le scan a échoué : ${e.message}`);
+    toast(t('The scan failed: {reason}', { reason: e.message }));
   }
   if (e.type === 'ended' && e.failed) {
     const g = byId(e.id);
     if (g)
       toast(
-        `${g.title} s’est fermé tout de suite ou n’a pas démarré.${e.canFallback ? ` Il a peut-être besoin de ${SOURCES[g.source]}.` : ''}`,
+        [
+          t('{game} closed right away or did not start.', { game: g.title }),
+          e.canFallback && t('It may need {launcher}.', { launcher: SOURCES[g.source] }),
+        ]
+          .filter(Boolean)
+          .join(' '),
         e.canFallback
-          ? { label: `Lancer avec ${SOURCES[g.source]}`, run: () => launch(e.id, 'launcher') }
+          ? { label: t('Launch with {launcher}', { launcher: SOURCES[g.source] }), run: () => launch(e.id, 'launcher') }
           : {
-              label: 'Voir ses réglages',
+              label: t('See its settings'),
               run: () => {
-                ui.open.add('Lancement');
+                ui.open.add(t('Launch'));
                 openDetail(e.id);
               },
             },
@@ -2311,7 +2362,7 @@ addEventListener('click', () => {
   closeSortPanel();
 });
 const tick = () => {
-  $('#clock').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  $('#clock').textContent = new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 };
 tick();
 setInterval(tick, 5000);
@@ -2319,5 +2370,14 @@ api.state().then((s) => {
   S = s;
   applySettings();
   renderNow();
-  if (!S.settings.setupDone) openSetup();
+  // Retour d'un changement de langue : on rouvre ce qui l'était.
+  const resume = JSON.parse(sessionStorage.getItem('resume') || '{}');
+  sessionStorage.removeItem('resume');
+  if (resume.nav && resume.nav !== ui.nav) go(resume.nav);
+  if (!S.settings.setupDone || Number.isInteger(resume.step)) openSetup(resume.step || 0);
+  else if (resume.tab) {
+    ui.tab = resume.tab;
+    drawSettings();
+    $('#settings').showModal();
+  }
 });

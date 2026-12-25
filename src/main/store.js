@@ -3,8 +3,10 @@
 // `games` = résultat du scan (remplaçable) ; `edits` = choix de l'utilisateur (jamais écrasés par un scan).
 const fs = require('node:fs');
 const path = require('node:path');
+const { t } = require('./i18n');
 
 const DEFAULT_SETTINGS = {
+  language: 'en',
   design: 'cinema',
   theme: 'nuit',
   colors: {},
@@ -95,8 +97,8 @@ class Store {
     return {
       ...structuredClone(EMPTY),
       lastScan: d.lastScan || null,
-      // Une bibliothèque qui existait avant l'assistant n'a pas à le subir.
-      settings: { ...structuredClone(DEFAULT_SETTINGS), ...(d.settings ? { setupDone: true } : {}), ...obj(d.settings) },
+      // Une bibliothèque d'avant l'assistant n'a pas à le subir, et reste en français, seule langue d'alors.
+      settings: { ...structuredClone(DEFAULT_SETTINGS), ...(d.settings ? { setupDone: true, language: 'fr' } : {}), ...obj(d.settings) },
       games: arr(d.games),
       manual: arr(d.manual),
       owned: arr(d.owned),
@@ -171,7 +173,7 @@ class Store {
     const existing = folders.find((f) => f.id === id);
     const next = {
       id: id || `f-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-      name: String(name).trim().slice(0, 80) || 'Sans nom',
+      name: String(name).trim().slice(0, 80) || t('Untitled'),
       parent,
       color,
     };

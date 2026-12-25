@@ -2,8 +2,8 @@
 // Un design = une mise en page (classe CSS « d-… ») + des réglages de départ, tous modifiables ensuite.
 const DESIGNS = {
   cinema: {
-    name: 'Cinéma',
-    text: 'Le jeu choisi remplit l’écran, comme sur une console.',
+    name: t('Cinema'),
+    text: t('The selected game fills the screen, like on a console.'),
     set: {
       theme: 'nuit',
       titleFont: 'Unbounded',
@@ -19,8 +19,8 @@ const DESIGNS = {
     },
   },
   verre: {
-    name: 'Verre',
-    text: 'Des panneaux translucides qui flottent sur l’illustration.',
+    name: t('Glass'),
+    text: t('Translucent panels floating over the artwork.'),
     set: {
       theme: 'lagon',
       titleFont: 'Onest',
@@ -36,8 +36,8 @@ const DESIGNS = {
     },
   },
   galerie: {
-    name: 'Galerie',
-    text: 'Clair et aéré, grandes jaquettes, et une fenêtre par jeu.',
+    name: t('Gallery'),
+    text: t('Bright and airy, large covers, and one window per game.'),
     set: {
       theme: 'craie',
       titleFont: 'Bricolage Grotesque',
@@ -54,14 +54,14 @@ const DESIGNS = {
   },
 };
 const THEMES = {
-  nuit: { name: 'Nuit', bg: '#07090f', surface: '#161a28', text: '#f5f6fa', accent: '#ffffff' },
-  lagon: { name: 'Lagon', bg: '#06191f', surface: '#0f2d36', text: '#eefafa', accent: '#4be3c1' },
-  craie: { name: 'Craie', bg: '#f3f4f7', surface: '#ffffff', text: '#12141c', accent: '#2f5bff' },
-  braise: { name: 'Braise', bg: '#1a0b0c', surface: '#331718', text: '#fff1ec', accent: '#ff6a3d' },
-  foret: { name: 'Forêt', bg: '#0c1a12', surface: '#183023', text: '#eef6ea', accent: '#c8ea5a' },
-  prune: { name: 'Prune', bg: '#190f1f', surface: '#2f1e39', text: '#f8ecf6', accent: '#ff9cc4' },
-  ambre: { name: 'Ambre', bg: '#17120a', surface: '#2e2514', text: '#fdf4dc', accent: '#ffc03d' },
-  sable: { name: 'Sable', bg: '#eadfce', surface: '#f8f1e5', text: '#2a2018', accent: '#c0431c' },
+  nuit: { name: t('Night'), bg: '#07090f', surface: '#161a28', text: '#f5f6fa', accent: '#ffffff' },
+  lagon: { name: t('Lagoon'), bg: '#06191f', surface: '#0f2d36', text: '#eefafa', accent: '#4be3c1' },
+  craie: { name: t('Chalk'), bg: '#f3f4f7', surface: '#ffffff', text: '#12141c', accent: '#2f5bff' },
+  braise: { name: t('Ember'), bg: '#1a0b0c', surface: '#331718', text: '#fff1ec', accent: '#ff6a3d' },
+  foret: { name: t('Forest'), bg: '#0c1a12', surface: '#183023', text: '#eef6ea', accent: '#c8ea5a' },
+  prune: { name: t('Plum'), bg: '#190f1f', surface: '#2f1e39', text: '#f8ecf6', accent: '#ff9cc4' },
+  ambre: { name: t('Amber'), bg: '#17120a', surface: '#2e2514', text: '#fdf4dc', accent: '#ffc03d' },
+  sable: { name: t('Sand'), bg: '#eadfce', surface: '#f8f1e5', text: '#2a2018', accent: '#c0431c' },
 };
 const FONTS = [
   'Onest',
@@ -92,9 +92,9 @@ const SOURCES = {
   battlenet: 'Battle.net',
   ea: 'EA',
   rockstar: 'Rockstar',
-  disk: 'Trouvé sur le disque',
-  manual: 'Ajouté à la main',
-  autre: 'Autre',
+  disk: t('Found on disk'),
+  manual: t('Added by hand'),
+  autre: t('Other'),
 };
 // Tracés 24 x 24
 const ICONS = {

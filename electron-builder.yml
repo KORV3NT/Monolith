@@ -2,14 +2,14 @@
 appId: monolith.launcher
 productName: Monolith
 directories:
-  output: dist/installeur
+  output: dist/installer
   buildResources: build
 win:
   target: nsis
   icon: src/ui/icon.ico
   signAndEditExecutable: false
 nsis:
-  artifactName: Monolith-Installation-${version}.exe
+  artifactName: Monolith-Setup-${version}.exe
   oneClick: false
   # Installation pour l'utilisateur seul : aucun droit administrateur demandé
   perMachine: false
@@ -18,7 +18,7 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Monolith
-  installerLanguages: [fr_FR, en_US]
+  installerLanguages: [en_US, fr_FR, es_ES, de_DE, ru_RU, zh_CN]
   deleteAppDataOnUninstall: false
   # Pas de mise à jour automatique : inutile de produire les fichiers qui la servent
   differentialPackage: false

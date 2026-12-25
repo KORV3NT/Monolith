@@ -255,7 +255,7 @@ async function fromRiot(info) {
       root: u.path,
       fixedExe: client,
       args: `--launch-product=${m[1]} --launch-patchline=${m[2]}`,
-      note: 'Riot impose son client : il s’ouvre directement sur le jeu.',
+      note: 'Riot requires its own client: it opens straight on the game.',
     });
   }
   return out;
@@ -312,7 +312,7 @@ async function fromRegistry(info) {
       const exe = l?.path && path.join(clean(l.path), 'BsgLauncher.exe');
       if (exe && (await exists(exe))) {
         g.fixedExe = exe;
-        g.note = 'L’anti-triche de Tarkov impose son lanceur officiel.';
+        g.note = 'Tarkov’s anti-cheat requires its official launcher.';
       }
     }
     out.push(g);
@@ -408,7 +408,7 @@ function signals(files, dirs) {
   if (exes.length && (d.has('battleye') || d.has('easyanticheat'))) add(5, 'Anti-triche');
   if (files.some((x) => /^fmod(ex|studio|)?(l|64)?.*\.dll$/.test(x))) add(2, 'FMOD');
   if (files.some((x) => /^(xinput1_\d|x3daudio1_\d|d3dx9_\d+|xaudio2_\d)\.dll$/.test(x))) add(1, 'DirectX');
-  if (f.has('openal32.dll') || f.has('sdl2.dll') || f.has('physxcommon_64.dll')) add(1, 'Médias');
+  if (f.has('openal32.dll') || f.has('sdl2.dll') || f.has('physxcommon_64.dll')) add(1, 'Media');
   return { score: s, why, hasExe: exes.length > 0 };
 }
 
@@ -502,7 +502,7 @@ function windowsRuns(runs) {
 
 async function scan(opts = {}, emit = () => {}) {
   const t0 = Date.now();
-  emit({ type: 'status', text: 'Lecture des lanceurs installés…' });
+  emit({ type: 'status', text: 'Reading installed launchers…' });
   const info = await systemInfo();
   for (const k of ['drives', 'gog', 'ubisoft', 'uninstall', 'xbox', 'runs'])
     info[k] = Array.isArray(info[k]) ? info[k] : info[k] ? [info[k]] : [];
@@ -525,7 +525,7 @@ async function scan(opts = {}, emit = () => {}) {
     await safe('Ubisoft', () => fromUbisoft(info)),
     await safe('Xbox', () => fromXbox(info)),
     await safe('Battle.net', () => fromBattlenet(info)),
-    await safe('Registre', () => fromRegistry(info)),
+    await safe('Registry', () => fromRegistry(info)),
   ];
   const games = [];
   const rootsSeen = new Set(),

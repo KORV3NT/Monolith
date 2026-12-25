@@ -4,6 +4,7 @@ const { Worker } = require('node:worker_threads');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
+const { t, setLanguage, strings, LANGUAGES } = require('./i18n');
 const { Store } = require('./store');
 const { Launcher } = require('./launcher');
 const { findArt, findMeta } = require('./art');
@@ -95,6 +96,22 @@ function applySystemSettings() {
   return ok;
 }
 
+function buildTrayMenu() {
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: t('Open Monolith'), click: show },
+      { type: 'separator' },
+      {
+        label: t('Quit'),
+        click: () => {
+          quitting = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+}
+
 // ---------- Temps de jeu des lanceurs ----------
 
 let historyAt = 0;
@@ -154,7 +171,7 @@ async function refreshOwned(freshSteam) {
         info[source] = { total: lists[source].length };
       } catch {
         lists[source] = keep(source);
-        info[source] = { total: data.ownedInfo[source]?.total || 0, error: 'Bibliothèque illisible pour l’instant.' };
+        info[source] = { total: data.ownedInfo[source]?.total || 0, error: t('Library unreadable for now.') };
       }
     }
     const key = freshSteam ? null : steamKey();
@@ -168,7 +185,7 @@ async function refreshOwned(freshSteam) {
       }
     } else if (data.steamKey) {
       lists.steam = keep('steam');
-      info.steam = { total: data.ownedInfo.steam?.total || 0, error: 'Clé illisible sur ce PC. Saisis-la de nouveau.' };
+      info.steam = { total: data.ownedInfo.steam?.total || 0, error: t('Key unreadable on this PC. Enter it again.') };
     }
   }
   // Un jeu déjà installé, même par un autre launcher, n'a pas à être proposé à l'installation.
@@ -471,7 +488,7 @@ const handlers = {
   cancelScan: () => scanWorker?.postMessage('cancel'),
   async launch(id, mode) {
     const g = store.game(id);
-    if (!g) return { error: 'Jeu introuvable.' };
+    if (!g) return { error: t('Game not found.') };
     bases.set(id, store.data.stats[id]?.launcher?.seconds || 0);
     const own = store.data.edits[id] || {};
     let used;
@@ -520,11 +537,11 @@ const handlers = {
   async addGames(kind, folder) {
     const paths = await pick(
       kind === 'folder'
-        ? { title: 'Choisir le dossier du jeu', properties: ['openDirectory', 'multiSelections'] }
+        ? { title: t('Choose the game folder'), properties: ['openDirectory', 'multiSelections'] }
         : {
-            title: 'Choisir un ou plusieurs jeux',
+            title: t('Choose one or more games'),
             properties: ['openFile', 'multiSelections'],
-            filters: [{ name: 'Jeux et raccourcis', extensions: ['exe', 'lnk', 'bat', 'cmd'] }],
+            filters: [{ name: t('Games and shortcuts'), extensions: ['exe', 'lnk', 'bat', 'cmd'] }],
           },
     );
     return paths.length ? addPaths(paths, folder) : null;
@@ -540,19 +557,19 @@ const handlers = {
     return (
       (
         await pick({
-          title: 'Choisir l’exécutable',
+          title: t('Choose the executable'),
           defaultPath: store.game(id)?.root,
           properties: ['openFile'],
-          filters: [{ name: 'Exécutables', extensions: ['exe', 'bat', 'cmd'] }],
+          filters: [{ name: t('Executables'), extensions: ['exe', 'bat', 'cmd'] }],
         })
       )[0] || null
     );
   },
   async pickImage() {
     const [src] = await pick({
-      title: 'Choisir une image',
+      title: t('Choose an image'),
       properties: ['openFile'],
-      filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'] }],
+      filters: [{ name: t('Images'), extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'] }],
     });
     if (!src) return null;
     const dest = path.join(store.dir, 'images', `perso-${Date.now().toString(36)}${path.extname(src).toLowerCase()}`);
@@ -568,18 +585,18 @@ const handlers = {
   },
   async exportData() {
     const r = await dialog.showSaveDialog(win, {
-      defaultPath: 'monolith-sauvegarde.json',
-      filters: [{ name: 'Sauvegarde Monolith', extensions: ['json'] }],
+      defaultPath: 'monolith-backup.json',
+      filters: [{ name: t('Monolith backup'), extensions: ['json'] }],
     });
     if (r.canceled) return false;
     await fsp.writeFile(r.filePath, JSON.stringify(withoutKey(store.data), null, 1)); // sans la clé Steam
     return true;
   },
   async importData() {
-    const [f] = await pick({ properties: ['openFile'], filters: [{ name: 'Sauvegarde Monolith', extensions: ['json'] }] });
+    const [f] = await pick({ properties: ['openFile'], filters: [{ name: t('Monolith backup'), extensions: ['json'] }] });
     if (!f) return false;
     const d = JSON.parse((await fsp.readFile(f, 'utf8').catch(() => 'null')) || 'null');
-    if (!d?.settings || !Array.isArray(d.games)) return { error: 'Ce fichier n’est pas une sauvegarde Monolith.' };
+    if (!d?.settings || !Array.isArray(d.games)) return { error: t('This file is not a Monolith backup.') };
     store.flush();
     fs.copyFileSync(store.file, path.join(store.dir, 'avant-import.json'));
     const { steamKey: mine } = store.data;
@@ -599,20 +616,27 @@ const handlers = {
   },
   async install(id) {
     const g = store.data.owned.find((x) => x.id === id);
-    if (!g?.installUri) return { error: 'Installation impossible depuis Monolith pour ce jeu.' };
+    if (!g?.installUri) return { error: t('This game cannot be installed from Monolith.') };
     try {
       await shell.openExternal(g.installUri);
       return {};
     } catch {
-      return { error: 'Le launcher ne s’est pas ouvert. Vérifie qu’il est installé.' };
+      return { error: t('The launcher did not open. Check that it is installed.') };
     }
+  },
+  setLanguage(code) {
+    if (!LANGUAGES[code]) return;
+    store.data.settings.language = code;
+    store.save();
+    setLanguage(code);
+    buildTrayMenu();
+    win.webContents.reload();
   },
   openSteamKeyPage: () => shell.openExternal('https://steamcommunity.com/dev/apikey'),
   async setSteamKey(raw) {
     const key = String(raw || '').trim();
-    if (!validKey(key)) return { error: 'Une clé Steam fait 32 caractères, avec des chiffres et des lettres de A à F.' };
-    if (!safeStorage.isEncryptionAvailable())
-      return { error: 'Windows ne permet pas de chiffrer la clé sur cette session. Je ne l’enregistre pas.' };
+    if (!validKey(key)) return { error: t('A Steam key has 32 characters: digits and letters from A to F.') };
+    if (!safeStorage.isEncryptionAvailable()) return { error: t('Windows cannot encrypt the key in this session, so it was not saved.') };
     let games;
     try {
       games = await steamOwned(webFetch, { key, steamDir: store.data.steamDir, api: STEAM_API });
@@ -648,6 +672,10 @@ else {
   app.whenReady().then(() => {
     app.setAppUserModelId('monolith.launcher');
     store = new Store(app.getPath('userData'));
+    setLanguage(store.data.settings.language);
+    ipcMain.on('strings', (e) => {
+      e.returnValue = strings();
+    });
     launcher = new Launcher({
       openExternal: (u) => shell.openExternal(u),
       onEvent(e) {
@@ -668,19 +696,7 @@ else {
     tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
     tray.setToolTip('Monolith');
     tray.on('click', show);
-    tray.setContextMenu(
-      Menu.buildFromTemplate([
-        { label: 'Ouvrir Monolith', click: show },
-        { type: 'separator' },
-        {
-          label: 'Quitter',
-          click: () => {
-            quitting = true;
-            app.quit();
-          },
-        },
-      ]),
-    );
+    buildTrayMenu();
     win.webContents.once('did-finish-load', () => {
       if (store.data.settings.scanOnStart || !store.data.lastScan) startScan();
     });

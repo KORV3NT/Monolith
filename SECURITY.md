@@ -1,15 +1,15 @@
-# Sécurité
+# Security
 
-## Signaler une faille
+## Reporting a vulnerability
 
-N'ouvre pas d'issue publique. Utilise **Security > Report a vulnerability** sur la page du dépôt : le message reste privé jusqu'à la correction.
+Do not open a public issue. Use **Security > Report a vulnerability** on the repository page: the message stays private until the fix.
 
-Décris le problème, comment le reproduire et ses conséquences possibles. Ne joins ni clé Steam, ni jeton, ni fichier de launcher contenant des identifiants.
+Describe the problem, how to reproduce it and its possible consequences. Do not include a Steam key, a token, or a launcher file containing credentials.
 
-Seule la dernière version publiée reçoit des corrections.
+Only the latest published version receives fixes.
 
-## Ce que fait Monolith
+## What Monolith does
 
-- Il lit les fichiers et les clés de registre des launchers, sans jamais les modifier.
-- La clé Steam facultative est chiffrée par Windows (DPAPI). Elle est envoyée à Steam dans un en-tête, jamais dans une adresse, et n'est ni affichée ni exportée.
-- L'interface est isolée du système : ni Node.js, ni accès réseau, et une liste fermée de commandes autorisées.
+- It reads launcher files and registry keys, and never modifies them.
+- The optional Steam key is encrypted by Windows (DPAPI). It is sent to Steam in a header, never in a URL, and is neither displayed nor exported.
+- The interface is isolated from the system: no Node.js, no network access, and a closed list of allowed commands.
