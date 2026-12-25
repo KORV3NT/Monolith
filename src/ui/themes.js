@@ -10,7 +10,7 @@ const DESIGNS = {
     set: { theme: 'lagon', titleFont: 'Onest', bodyFont: 'Onest', radius: 18, cardWidth: 180, gap: 20, hover: 'glow', ratio: 'portrait', bgDim: 25, bgBlur: 6, sidebar: 'left' },
   },
   galerie: {
-    name: 'Galerie', text: 'Clair et aéré, grandes jaquettes, une page entière par jeu.',
+    name: 'Galerie', text: 'Clair et aéré, grandes jaquettes, et une fenêtre par jeu.',
     set: { theme: 'craie', titleFont: 'Bricolage Grotesque', bodyFont: 'Onest', radius: 20, cardWidth: 216, gap: 28, hover: 'lift', ratio: 'portrait', bgDim: 0, bgBlur: 0, sidebar: 'left' },
   },
 };

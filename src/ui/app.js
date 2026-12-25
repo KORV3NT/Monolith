@@ -383,7 +383,11 @@ function renderSpot() {
 
 function renderDetail() {
   const box = $('#detail'), g = ui.sheet && ui.detail && byId(ui.detail);
+  const opening = box.hidden && g;
   box.hidden = !g;
+  // Galerie : la fiche est une fenêtre posée sur la bibliothèque assombrie.
+  $('#shade').hidden = !(g && isGalerie());
+  if (opening && isGalerie()) { box.scrollTop = 0; requestAnimationFrame(() => box.focus({ preventScroll: true, focusVisible: false })); }
   if (!g) return box.replaceChildren();
   const base = [...S.games, ...S.manual, ...S.owned].find((x) => x.id === g.id);
   if (g.missing && !hasHero(g) && !ui.asked.has(g.id)) { ui.asked.add(g.id); api.artFor(g.id); }
@@ -439,7 +443,13 @@ function renderSelection() {
 // ---------- Actions ----------
 
 function openDetail(id, sheet = true) { ui.detail = id; ui.sheet = !!id && sheet; renderNow(); }
-function closeSheet() { if (isCinema()) { ui.sheet = false; renderNow(); } else openDetail(null); }
+function closeSheet() {
+  const id = ui.detail;
+  if (isCinema()) { ui.sheet = false; return renderNow(); }
+  openDetail(null);
+  // Le clavier et la manette reprennent là où on était.
+  if (isGalerie() && id) $(`[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true, focusVisible: false });
+}
 function clickCard(e, id) {
   if (e.ctrlKey) { if (!ui.selected.delete(id)) ui.selected.add(id); ui.anchor = id; return renderNow(); }
   if (e.shiftKey) { const a = Math.max(0, ui.order.indexOf(ui.anchor || ui.detail)), b = ui.order.indexOf(id); for (const x of ui.order.slice(Math.min(a, b), Math.max(a, b) + 1)) ui.selected.add(x); return renderNow(); }
@@ -560,7 +570,7 @@ function folderMenu(e, f) {
 }
 // « 312 h 30 », « 312h », « 312,5 » ou « 45 min » -> secondes
 function parseTime(text) {
-  const t = String(text).toLowerCase().replace(',', '.').trim();
+  const t = String(text).toLowerCase().replace(',', '.').replace(/(\d)\s+(?=\d{3}(?!\d))/g, '$1').trim(); // « 3 779h » : l'espace des milliers
   const m = t.match(/^(\d+(?:\.\d+)?)\s*(?:h(?:eures?)?\s*(?:(\d+)\s*(?:m(?:in(?:utes?)?)?)?)?)?$/), min = t.match(/^(\d+)\s*m(?:in(?:utes?)?)?$/);
   return min ? min[1] * 60 : m ? Math.round(m[1] * 3600 + (m[2] || 0) * 60) : null;
 }
@@ -698,6 +708,8 @@ function drawSettings() {
 // ---------- Clavier et manette ----------
 
 function moveFocus(dx, dy) {
+  // Fenêtre ouverte : on se déplace dans ses boutons, pas dans les jeux derrière.
+  if (isGalerie() && ui.sheet) { const b = $$('button, summary', $('#detail')).filter((x) => x.offsetParent), i = b.indexOf(document.activeElement); return b[i < 0 ? Math.min(1, b.length - 1) : Math.max(0, Math.min(b.length - 1, i + (dx || dy)))]?.focus(); }
   const cells = $$('.folder, .card', $('#main'));
   if (!cells.length) return;
   const cur = cells.indexOf(document.activeElement);
@@ -782,6 +794,7 @@ api.on((e) => {
 });
 for (const b of $$('[data-icon]')) b.append(icon(b.dataset.icon), h('span.label', {}, b.title));
 $('#sidebar').addEventListener('wheel', (e) => { if (isCinema()) $('#sidebar').scrollLeft += e.deltaY; }, { passive: true });
+$('#shade').addEventListener('click', () => closeSheet());
 $('#search').addEventListener('input', (e) => { ui.q = e.target.value.trim(); if (isGalerie()) { ui.detail = null; ui.sheet = false; } render(); });
 $('#main').addEventListener('scroll', layoutSpot, { passive: true });
 addEventListener('resize', () => layoutSpot());
