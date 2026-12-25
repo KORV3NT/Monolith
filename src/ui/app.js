@@ -9,6 +9,7 @@ function h(tag, props = {}, ...kids) {
   const el = document.createElement(name || 'div');
   if (cls.length) el.className = cls.join(' ');
   for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'draggable') { el.draggable = !!v; continue; } // une image est glissable par défaut : le « non » doit être explicite
     if (v === null || v === undefined || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'class') el.className += ` ${v}`;
@@ -62,6 +63,8 @@ const VIEWS = {
   review: ['À vérifier', (g) => g.review],
   hidden: ['Masqués', (g) => g.hidden],
 };
+// Sens du tri, en toutes lettres : [ordre normal, ordre inversé]
+const ORDERS = { title: ['De A à Z', 'De Z à A'], source: ['De A à Z', 'De Z à A'], last: ['Plus récents d’abord', 'Plus anciens d’abord'], added: ['Plus récents d’abord', 'Plus anciens d’abord'], time: ['Plus joués d’abord', 'Moins joués d’abord'] };
 const SORTS = {
   title: ['Titre', (a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true })],
   last: ['Dernière partie', (a, b) => b.last - a.last],
@@ -326,13 +329,13 @@ function renderMain() {
   $('#main').replaceChildren(...[
     last && h('section.hero', hasHero(last) || last.art?.header ? {} : { vars: slabVars(last), 'data-slab': last.id }, (hasHero(last) || last.art?.header) && picture(last, true),
       h('div', {}, !(last.art?.titled && !last.hero) && h('h1', {}, last.title), h('p', {}, `${ago(last.last)}${last.seconds ? `, ${duration(last.seconds)} de jeu` : ''}`), h('button.primary.big', { 'data-key': 'hero-play', onclick: () => launch(last.id) }, icon('play'), last.live ? 'En cours' : 'Reprendre'))),
-    h('div.bar', {}, h('h1', {}, ...heading(), h('small', {}, String(list.length))),
+    h('div.bar', {}, h('h1', {}, ...heading(), h('small', {}, String(list.length))), h('div.tools', {},
       ui.nav === 'review' && list.length ? h('button', { onclick: () => api.edit(list.map((g) => g.id), { confirmed: true }) }, 'Tout garder') : null,
-      folderId || ui.nav === 'library' ? iconButton('folder', 'Nouveau dossier', () => newFolder(folderId)) : null,
-      list.length > 1 && iconButton('dice', 'Choisir un jeu au hasard', () => { const g = list[Math.floor(Math.random() * list.length)]; openDetail(g.id); $(`[data-id="${CSS.escape(g.id)}"]`)?.scrollIntoView({ block: 'center' }); }),
-      h('select', { 'data-key': 'sort', 'aria-label': 'Trier par', onchange: save('sort') }, Object.entries(SORTS).map(([k, [n]]) => h('option', { value: k, selected: s.sort === k }, n))),
-      h('button.icon', { 'data-key': 'dir', 'aria-label': 'Inverser l’ordre', title: 'Inverser l’ordre', onclick: () => setSetting('sortDir', -s.sortDir) }, s.sortDir > 0 ? '↓' : '↑'),
-      iconButton(s.view === 'grid' ? 'list' : 'grid', s.view === 'grid' ? 'Afficher en liste' : 'Afficher en grille', () => setSetting('view', s.view === 'grid' ? 'list' : 'grid'), { 'data-key': 'view' })),
+      folderId || ui.nav === 'library' ? h('button', { 'data-key': 'new-folder', onclick: () => newFolder(folderId) }, icon('folder'), folderId ? 'Nouveau sous-dossier' : 'Nouveau dossier') : null,
+      list.length > 1 && h('button', { 'data-key': 'random', title: 'Choisit un jeu de cette liste au hasard', onclick: () => { const g = list[Math.floor(Math.random() * list.length)]; openDetail(g.id); $(`[data-id="${CSS.escape(g.id)}"]`)?.scrollIntoView({ block: 'center' }); } }, icon('dice'), 'Jeu au hasard'),
+      h('label.sort', {}, h('span', {}, 'Trier par'), h('select', { 'data-key': 'sort', onchange: save('sort') }, Object.entries(SORTS).map(([k, [n]]) => h('option', { value: k, selected: s.sort === k }, n)))),
+      h('button', { 'data-key': 'dir', title: 'Cliquer pour inverser l’ordre', onclick: () => setSetting('sortDir', -s.sortDir) }, icon('order'), (ORDERS[s.sort] || ORDERS.title)[s.sortDir > 0 ? 0 : 1]),
+      h('div.seg', { role: 'group', 'aria-label': 'Affichage' }, [['grid', 'Grille'], ['list', 'Liste']].map(([v, n]) => h('button', { 'data-key': `view-${v}`, 'aria-pressed': String(s.view === v), onclick: () => setSetting('view', v) }, icon(v), n))))),
     ui.nav === 'review' && list.length ? h('p.empty-hint', { vars: { 'padding': '0 0 16px' } }, 'Ces programmes ressemblent à des jeux sans certitude. Clic droit pour les garder ou les masquer.') : null,
     folders.length && h('div.grid', {}, folders.map(folderTile)),
     list.length ? h('div.grid', { class: s.view === 'list' ? 'list' : '' }, list.map(card)) : !folders.length && emptyState(),
@@ -387,7 +390,7 @@ function renderDetail() {
         field('Titre', h('input', text('title'))),
         field('Dossier', h('select', { 'data-key': 'd-folder', onchange: (e) => edit({ folder: e.target.value || null }) }, folderOptions(g.folder))),
         field('Tags, séparés par des virgules', h('input', text('tags', { value: (g.tags || []).join(', '), onchange: (e) => { const t = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); edit({ tags: t.length ? t : null }); } }))),
-        !TRACKED.includes(g.source) && field(g.source === 'epic' ? 'Heures déjà jouées (Epic ne partage que les parties récentes)' : 'Heures déjà jouées ailleurs', h('input', text('extraHours', { type: 'number', min: 0, step: 0.5, placeholder: '0', onchange: (e) => edit({ extraHours: Math.max(0, Number(e.target.value)) || null }) }))),
+        !TRACKED.includes(g.source) && field(g.source === 'epic' || g.source === 'rockstar' ? `Heures à ajouter (${SOURCES[g.source]} ne garde que les parties récentes)` : 'Heures déjà jouées ailleurs', h('input', text('extraHours', { type: 'number', min: 0, step: 0.5, placeholder: '0', onchange: (e) => edit({ extraHours: Math.max(0, Number(e.target.value)) || null }) }))),
         field('Notes', h('textarea', text('notes')))),
       section('Lancement',
         g.uri && field('Méthode', h('select', { 'data-key': 'd-mode', onchange: (e) => edit({ launchMode: e.target.value === 'launcher' ? 'launcher' : null }) }, h('option', { value: 'direct' }, 'Directement'), h('option', { value: 'launcher', selected: g.launchMode === 'launcher' }, `Avec ${SOURCES[g.source]}`))),
@@ -653,11 +656,19 @@ addEventListener('gamepadconnected', () => { toast('Manette prête. A : jouer, X
 
 // ---------- Glisser-déposer depuis Windows ----------
 
-const isFiles = (e) => e.dataTransfer?.types.includes('Files');
-addEventListener('dragover', (e) => { if (isFiles(e)) { e.preventDefault(); $('#dropzone').hidden = false; } });
-addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('#dropzone').hidden = true; });
+// Seuls les vrais fichiers venus de Windows comptent, pas les jeux qu'on déplace dans Monolith.
+const isFiles = (e) => e.dataTransfer?.types.includes('Files') && !e.dataTransfer.types.includes('monolith');
+let zoneTimer;
+const hideZone = () => { clearTimeout(zoneTimer); $('#dropzone').hidden = true; };
+addEventListener('dragover', (e) => {
+  if (!isFiles(e)) return;
+  e.preventDefault(); $('#dropzone').hidden = false;
+  // « dragover » se répète tant qu'on survole : s'il s'arrête, le glisser est fini, quoi qu'il arrive.
+  clearTimeout(zoneTimer); zoneTimer = setTimeout(hideZone, 700);
+});
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) hideZone(); });
+for (const type of ['drop', 'dragend']) addEventListener(type, hideZone, true);
 addEventListener('drop', async (e) => {
-  $('#dropzone').hidden = true;
   if (!isFiles(e)) return;
   e.preventDefault();
   added(await api.addPaths([...e.dataTransfer.files].map(api.pathOf).filter(Boolean), ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null));

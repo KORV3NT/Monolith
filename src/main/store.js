@@ -13,7 +13,7 @@ const DEFAULT_SETTINGS = {
   onLaunch: 'minimize', restoreAfter: true, closeToTray: false, autostart: false, startFullscreen: false, shortcut: '',
   onlineArt: true, scanOnStart: true, removable: false, scanPaths: [], excluded: [],
 };
-const EMPTY = { version: 1, settings: {}, games: [], manual: [], edits: {}, folders: [], stats: {}, epicSessions: {}, steamDir: null, lastScan: null };
+const EMPTY = { version: 1, settings: {}, games: [], manual: [], edits: {}, folders: [], stats: {}, epicSessions: {}, rockstarSessions: {}, steamDir: null, lastScan: null };
 
 class Store {
   constructor(dir) {
@@ -38,7 +38,7 @@ class Store {
     return {
       ...structuredClone(EMPTY), lastScan: d.lastScan || null,
       settings: { ...structuredClone(DEFAULT_SETTINGS), ...obj(d.settings) },
-      games: arr(d.games), manual: arr(d.manual), folders: arr(d.folders), edits: obj(d.edits), stats: obj(d.stats), epicSessions: obj(d.epicSessions), steamDir: d.steamDir || null,
+      games: arr(d.games), manual: arr(d.manual), folders: arr(d.folders), edits: obj(d.edits), stats: obj(d.stats), epicSessions: obj(d.epicSessions), rockstarSessions: obj(d.rockstarSessions), steamDir: d.steamDir || null,
     };
   }
 

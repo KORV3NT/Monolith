@@ -102,10 +102,19 @@ h1, h2, h3 { font-family: var(--title-font), Onest, sans-serif; line-height: 1.1
 .hero p { margin: 10px 0 20px; opacity: .9; }
 #spot { display: none; }
 
-.bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0 20px; }
+.tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tools > button { padding: 0 15px; }
+.bar { display: flex; align-items: center; gap: 14px 24px; flex-wrap: wrap; padding: 4px 0 20px; }
 .bar h1 { font-size: 28px; margin-right: auto; }
 .bar h1 small { font: 500 16px var(--body-font), Onest; color: var(--muted); margin-left: 8px; letter-spacing: 0; }
-.bar select { width: auto; }
+.bar select { width: auto; background: none; font-weight: 700; padding-left: 6px; cursor: pointer; }
+.sort { display: flex; align-items: center; background: var(--soft); border-radius: var(--r-ctl); padding-left: 16px; }
+.sort:hover { background: var(--softer); }
+.sort span { color: var(--muted); white-space: nowrap; }
+.seg { display: flex; padding: 4px; gap: 2px; background: var(--soft); border-radius: var(--r-ctl); }
+.seg button { min-height: calc(var(--ctl) - 8px); padding: 0 13px; background: none; border-radius: calc(var(--r-ctl) - 4px); }
+.seg button:hover { background: var(--soft); }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 .crumb { background: none; padding: 0; min-height: 0; color: var(--muted); font: inherit; letter-spacing: inherit; }
 .crumb:hover { background: none; color: var(--text); }
 

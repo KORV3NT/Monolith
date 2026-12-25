@@ -56,7 +56,7 @@ let historyAt = 0;
 function importHistory(force) {
   if (!force && Date.now() - historyAt < 60000) return;
   historyAt = Date.now();
-  const found = readHistory(store.data.steamDir, store.data.epicSessions);
+  const found = readHistory({ steamDir: store.data.steamDir, epicKnown: store.data.epicSessions, rockstarKnown: store.data.rockstarSessions, games: store.data.games, documents: app.getPath('documents') });
   for (const g of store.data.games) if (found[g.id]) applyLauncher((store.data.stats[g.id] ||= {}), found[g.id]);
   store.save(); pushState();
 }

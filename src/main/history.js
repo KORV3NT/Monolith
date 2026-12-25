@@ -78,9 +78,48 @@ function fromEpic(known) {
   return out;
 }
 
-function readHistory(steamDir, epicKnown) {
+// Sessions d'un journal du launcher Rockstar : { 'c:\\games\\gtav': { '2030-01-15T10:00:00': secondes } }
+// Ces journaux contiennent aussi des jetons de connexion : on n'en lit que les dates et le dossier du jeu.
+function rockstarSessions(text, finished) {
   const out = {};
-  for (const read of [() => fromEpic(epicKnown), () => fromGalaxy(), () => (steamDir ? fromSteam(steamDir) : {})]) {
+  let root = null, start = null, latest = null, wait = false;
+  const close = (end) => { const s = Math.round((Date.parse(end) - Date.parse(start)) / 1000); if (root && s > 0) (out[root] ||= {})[start] = s; start = null; };
+  for (const m of text.matchAll(/^\[(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)[^\]]*\](?: \[[^\]]*\]){2} \[(\w+)\] +(.*)$/gm)) {
+    latest = `${m[1]}T${m[2]}`;
+    if (m[3] !== 'gamelaunch') continue;
+    if (m[4].startsWith('Begin game launch')) { wait = true; root = null; start = null; }
+    else if (wait && m[4].startsWith('Path: ')) { root = path.normalize(m[4].slice(6).trim()).replace(/\\+$/, '').toLowerCase(); wait = false; }
+    else if (m[4].startsWith('Phase Two')) start = latest;
+    else if (start && /^(Phase Five|Game exited)/.test(m[4])) close(latest);
+  }
+  if (finished && start && latest) close(latest);
+  return out;
+}
+
+const ROCKSTAR_SAVES = [[/^red dead redemption 2$/i, 'Red Dead Redemption 2'], [/^(grand theft auto v|gta ?v)$/i, 'GTA V'], [/^(grand theft auto v|gta ?v) enhanced$/i, 'GTAV Enhanced']];
+
+function fromRockstar(known, games, documents) {
+  const base = path.join(documents, 'Rockstar Games'), logs = path.join(base, 'Launcher');
+  if (!fs.existsSync(base)) return {};
+  for (const f of fs.existsSync(logs) ? fs.readdirSync(logs).filter((x) => /^launcher(\.\d+)?\.log$/.test(x)) : []) {
+    const found = rockstarSessions(fs.readFileSync(path.join(logs, f), 'utf8'), f !== 'launcher.log');
+    for (const [root, s] of Object.entries(found)) Object.assign((known[root] ||= {}), s);
+  }
+  const out = {};
+  for (const g of games) {
+    const s = known[String(g.root).toLowerCase()] || {};
+    let last = Math.max(0, ...Object.entries(s).map(([k, v]) => Date.parse(k) + v * 1000));
+    const dir = ROCKSTAR_SAVES.find(([re]) => re.test(g.title))?.[1], profiles = dir && path.join(base, dir, 'Profiles');
+    if (profiles && fs.existsSync(profiles)) for (const p of fs.readdirSync(profiles)) for (const f of fs.readdirSync(path.join(profiles, p))) if (/^S(RDR|GTA)\d+$/.test(f)) last = Math.max(last, fs.statSync(path.join(profiles, p, f)).mtimeMs);
+    const seconds = Object.values(s).reduce((a, b) => a + b, 0);
+    if (seconds || last) out[g.id] = { seconds, last: Math.round(last) };
+  }
+  return out;
+}
+
+function readHistory({ steamDir, epicKnown = {}, rockstarKnown = {}, games = [], documents = path.join(process.env.USERPROFILE || '', 'Documents') }) {
+  const out = {};
+  for (const read of [() => fromEpic(epicKnown), () => fromRockstar(rockstarKnown, games, documents), () => fromGalaxy(), () => (steamDir ? fromSteam(steamDir) : {})]) {
     try {
       for (const [id, h] of Object.entries(read())) out[id] = { seconds: Math.max(h.seconds, out[id]?.seconds || 0), last: Math.max(h.last, out[id]?.last || 0) };
     } catch { /* lanceur absent, ou fichier occupé : on réessaiera */ }
@@ -91,13 +130,10 @@ function readHistory(steamDir, epicKnown) {
 // Reporte le total du lanceur sans compter deux fois les parties mesurées par Monolith.
 function applyLauncher(stat, fresh) {
   stat.pending ||= [];
-  if (!stat.launcher) stat.pending = [];
-  else {
-    let gained = fresh.seconds - stat.launcher.seconds;
-    stat.pending = stat.pending.filter((s) => { if (gained < s * 0.5) return true; gained -= s; return false; });
-  }
+  let gained = fresh.seconds - (stat.launcher?.seconds || 0);
+  stat.pending = stat.pending.filter((s) => { if (gained < s * 0.5) return true; gained -= s; return false; });
   stat.launcher = fresh;
   return stat;
 }
 
-module.exports = { readHistory, applyLauncher, parseVdf, epicSessions, fromSteam, fromGalaxy };
+module.exports = { readHistory, applyLauncher, parseVdf, epicSessions, rockstarSessions, fromSteam, fromGalaxy };
