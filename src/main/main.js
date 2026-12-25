@@ -20,7 +20,7 @@ const send = (e) => { if (win && !win.isDestroyed()) win.webContents.send('event
 const state = () => ({ ...store.data, running: [...launcher.sessions.keys()], scanning: !!scanWorker, version: app.getVersion() });
 const pushState = () => send({ type: 'state', state: state() });
 
-function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function show() { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 
 function createWindow() {
   const s = store.data.settings;
@@ -254,7 +254,9 @@ else {
       onEvent(e) {
         if (e.type === 'ended') {
           if (e.seconds > 0) ((store.data.stats[e.id] ||= {}).pending ||= []).push(e.seconds);
-          store.save(); setTimeout(() => importHistory(true), 15000);
+          store.save();
+          if (quitting) return; // Monolith se ferme : la partie est notée, il n'y a plus de fenêtre à réafficher
+          setTimeout(() => importHistory(true), 15000);
           if (store.data.settings.restoreAfter || e.failed) show();
         }
         send(e); pushState();
