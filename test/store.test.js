@@ -22,7 +22,9 @@ test('les choix de l’utilisateur survivent à un nouveau scan et au redémarra
 });
 test('supprimer un dossier remonte son contenu', () => {
   const s = fresh();
-  const a = s.saveFolder({ name: 'A' }), b = s.saveFolder({ name: 'B', parent: a.id }), c = s.saveFolder({ name: 'C', parent: b.id });
+  const a = s.saveFolder({ name: 'A' }),
+    b = s.saveFolder({ name: 'B', parent: a.id }),
+    c = s.saveFolder({ name: 'C', parent: b.id });
   s.edit(['g'], { folder: b.id });
   s.deleteFolder(b.id);
   assert.equal(s.data.edits.g.folder, a.id);
@@ -31,7 +33,8 @@ test('supprimer un dossier remonte son contenu', () => {
 });
 test('un jeu qui change d’identifiant garde ses réglages et son temps', () => {
   const s = fresh();
-  s.edit(['disk-1'], { favorite: true, title: 'RL' }); s.data.stats['disk-1'] = { pending: [100], last: 5 };
+  s.edit(['disk-1'], { favorite: true, title: 'RL' });
+  s.data.stats['disk-1'] = { pending: [100], last: 5 };
   s.data.stats['epic-1'] = { pending: [], launcher: { seconds: 900, last: 3 } };
   s.transfer('disk-1', 'epic-1');
   assert.deepEqual(s.data.edits, { 'epic-1': { favorite: true, title: 'RL' } });
@@ -40,13 +43,16 @@ test('un jeu qui change d’identifiant garde ses réglages et son temps', () =>
 });
 test('refuse les boucles de dossiers', () => {
   const s = fresh();
-  const a = s.saveFolder({ name: 'A' }), b = s.saveFolder({ name: 'B', parent: a.id });
+  const a = s.saveFolder({ name: 'A' }),
+    b = s.saveFolder({ name: 'B', parent: a.id });
   assert.equal(s.saveFolder({ ...a, parent: b.id }), null);
   s.flush();
 });
 test('récupère la copie de secours si le fichier est abîmé', () => {
   const s = fresh();
-  s.data.manual = [{ id: 'm' }]; s.flush(); s.flush();
+  s.data.manual = [{ id: 'm' }];
+  s.flush();
+  s.flush();
   fs.writeFileSync(s.file, '{cassé');
   assert.equal(new Store(s.dir).data.manual.length, 1);
 });

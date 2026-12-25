@@ -5,15 +5,67 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DEFAULT_SETTINGS = {
-  design: 'cinema', theme: 'nuit', colors: {}, titleFont: 'Unbounded', bodyFont: 'Onest', uiScale: 100,
-  view: 'grid', ratio: 'portrait', cardWidth: 170, gap: 18, radius: 14, showTitles: true, showSource: true, hover: 'lift',
-  sidebar: 'left', showHero: true, showClock: false, foldersFirst: true,
-  background: null, bgBlur: 0, bgDim: 0, gameBackdrop: true, animations: true, customCss: '',
-  sort: 'title', sortDir: 1, sorts: {}, collapsed: [],
-  onLaunch: 'minimize', restoreAfter: true, closeToTray: false, autostart: false, startFullscreen: false, shortcut: '',
-  onlineArt: true, scanOnStart: true, ownedGames: true, show: 'installed', removable: false, scanPaths: [], excluded: [], setupDone: false,
+  design: 'cinema',
+  theme: 'nuit',
+  colors: {},
+  titleFont: 'Unbounded',
+  bodyFont: 'Onest',
+  uiScale: 100,
+  view: 'grid',
+  ratio: 'portrait',
+  cardWidth: 170,
+  gap: 18,
+  radius: 14,
+  showTitles: true,
+  showSource: true,
+  hover: 'lift',
+  sidebar: 'left',
+  showHero: true,
+  showClock: false,
+  foldersFirst: true,
+  background: null,
+  bgBlur: 0,
+  bgDim: 0,
+  gameBackdrop: true,
+  animations: true,
+  customCss: '',
+  sort: 'title',
+  sortDir: 1,
+  sorts: {},
+  collapsed: [],
+  onLaunch: 'minimize',
+  restoreAfter: true,
+  closeToTray: false,
+  autostart: false,
+  startFullscreen: false,
+  shortcut: '',
+  onlineArt: true,
+  scanOnStart: true,
+  ownedGames: true,
+  show: 'installed',
+  removable: false,
+  scanPaths: [],
+  excluded: [],
+  setupDone: false,
 };
-const EMPTY = { version: 1, settings: {}, games: [], manual: [], edits: {}, folders: [], stats: {}, epicSessions: {}, rockstarSessions: {}, owned: [], ownedInfo: {}, meta: {}, sizes: {}, steamKey: null, steamDir: null, lastScan: null };
+const EMPTY = {
+  version: 1,
+  settings: {},
+  games: [],
+  manual: [],
+  edits: {},
+  folders: [],
+  stats: {},
+  epicSessions: {},
+  rockstarSessions: {},
+  owned: [],
+  ownedInfo: {},
+  meta: {},
+  sizes: {},
+  steamKey: null,
+  steamDir: null,
+  lastScan: null,
+};
 
 class Store {
   constructor(dir) {
@@ -25,7 +77,11 @@ class Store {
 
   read() {
     for (const f of [this.file, `${this.file}.bak`]) {
-      try { return this.sanitize(JSON.parse(fs.readFileSync(f, 'utf8'))); } catch { /* essai suivant */ }
+      try {
+        return this.sanitize(JSON.parse(fs.readFileSync(f, 'utf8')));
+      } catch {
+        /* essai suivant */
+      }
     }
     return this.sanitize({});
   }
@@ -33,17 +89,34 @@ class Store {
   sanitize(d) {
     const arr = (x) => (Array.isArray(x) ? x : []);
     // Réglages d'avant les nouveaux designs : l'ancienne apparence est abandonnée, le reste est gardé.
-    if (d.settings && !d.settings.design) for (const k of ['theme', 'colors', 'titleFont', 'bodyFont', 'cardWidth', 'gap', 'radius', 'bgBlur', 'bgDim']) delete d.settings[k];
+    if (d.settings && !d.settings.design)
+      for (const k of ['theme', 'colors', 'titleFont', 'bodyFont', 'cardWidth', 'gap', 'radius', 'bgBlur', 'bgDim']) delete d.settings[k];
     const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
     return {
-      ...structuredClone(EMPTY), lastScan: d.lastScan || null,
+      ...structuredClone(EMPTY),
+      lastScan: d.lastScan || null,
       // Une bibliothèque qui existait avant l'assistant n'a pas à le subir.
       settings: { ...structuredClone(DEFAULT_SETTINGS), ...(d.settings ? { setupDone: true } : {}), ...obj(d.settings) },
-      games: arr(d.games), manual: arr(d.manual), owned: arr(d.owned), ownedInfo: obj(d.ownedInfo), meta: obj(d.meta), sizes: obj(d.sizes), steamKey: typeof d.steamKey === 'string' ? d.steamKey : null, folders: arr(d.folders), edits: obj(d.edits), stats: obj(d.stats), epicSessions: obj(d.epicSessions), rockstarSessions: obj(d.rockstarSessions), steamDir: d.steamDir || null,
+      games: arr(d.games),
+      manual: arr(d.manual),
+      owned: arr(d.owned),
+      ownedInfo: obj(d.ownedInfo),
+      meta: obj(d.meta),
+      sizes: obj(d.sizes),
+      steamKey: typeof d.steamKey === 'string' ? d.steamKey : null,
+      folders: arr(d.folders),
+      edits: obj(d.edits),
+      stats: obj(d.stats),
+      epicSessions: obj(d.epicSessions),
+      rockstarSessions: obj(d.rockstarSessions),
+      steamDir: d.steamDir || null,
     };
   }
 
-  save() { clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), 250); }
+  save() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), 250);
+  }
 
   flush() {
     clearTimeout(this.timer);
@@ -54,7 +127,8 @@ class Store {
   }
 
   game(id) {
-    const base = this.data.games.find((g) => g.id === id) || this.data.manual.find((g) => g.id === id) || this.data.owned.find((g) => g.id === id);
+    const base =
+      this.data.games.find((g) => g.id === id) || this.data.manual.find((g) => g.id === id) || this.data.owned.find((g) => g.id === id);
     return base ? { ...base, ...(this.data.edits[id] || {}) } : null;
   }
 
@@ -62,7 +136,8 @@ class Store {
     for (const id of ids) {
       const e = { ...(this.data.edits[id] || {}), ...patch };
       for (const k of Object.keys(e)) if (e[k] === null || e[k] === undefined) delete e[k];
-      if (Object.keys(e).length) this.data.edits[id] = e; else delete this.data.edits[id];
+      if (Object.keys(e).length) this.data.edits[id] = e;
+      else delete this.data.edits[id];
     }
     this.save();
   }
@@ -70,12 +145,19 @@ class Store {
   // Un jeu peut changer d'identifiant (nouveau launcher, jeu reconnu autrement) : ses réglages et son temps le suivent.
   transfer(from, to) {
     const { edits, stats } = this.data;
-    if (edits[from]) { edits[to] = { ...edits[from], ...edits[to] }; delete edits[from]; }
+    if (edits[from]) {
+      edits[to] = { ...edits[from], ...edits[to] };
+      delete edits[from];
+    }
     if (stats[from]) {
-      const a = stats[from], b = (stats[to] ||= {});
+      const a = stats[from],
+        b = (stats[to] ||= {});
       // Sans total de lanceur jusqu'ici, ces parties se comparent au total actuel du nouveau.
       const base = a.launcher ? 0 : b.launcher?.seconds || 0;
-      b.pending = [...(b.pending || []), ...(a.pending || []).map((p) => (typeof p === 'number' ? { s: p, base } : { ...p, base: Math.max(p.base, base) }))];
+      b.pending = [
+        ...(b.pending || []),
+        ...(a.pending || []).map((p) => (typeof p === 'number' ? { s: p, base } : { ...p, base: Math.max(p.base, base) })),
+      ];
       b.last = Math.max(a.last || 0, b.last || 0) || null;
       if (a.launcher && !b.launcher) b.launcher = a.launcher;
       delete stats[from];
@@ -87,8 +169,14 @@ class Store {
     // Un dossier ne peut pas être rangé dans lui-même ni dans un de ses sous-dossiers.
     for (let p = parent; p; p = folders.find((f) => f.id === p)?.parent) if (p === id) return null;
     const existing = folders.find((f) => f.id === id);
-    const next = { id: id || `f-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: String(name).trim().slice(0, 80) || 'Sans nom', parent, color };
-    if (existing) Object.assign(existing, next); else folders.push(next);
+    const next = {
+      id: id || `f-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      name: String(name).trim().slice(0, 80) || 'Sans nom',
+      parent,
+      color,
+    };
+    if (existing) Object.assign(existing, next);
+    else folders.push(next);
     this.save();
     return next;
   }

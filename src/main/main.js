@@ -15,26 +15,56 @@ const { epicOwned, gogOwned, steamOwned, validKey } = require('./library');
 // Dossier de données séparé pour les essais.
 if (process.env.MONOLITH_DATA) app.setPath('userData', process.env.MONOLITH_DATA);
 
-let metaBusy = false, sizeWorker = null;
-let win, store, launcher, tray, scanWorker, artBusy = false, quitting = false;
+let metaBusy = false,
+  sizeWorker = null;
+let win,
+  store,
+  launcher,
+  tray,
+  scanWorker,
+  artBusy = false,
+  quitting = false;
 const ICON = path.join(__dirname, '..', 'ui', 'icon.png');
-const send = (e) => { if (win && !win.isDestroyed()) win.webContents.send('event', e); };
+const send = (e) => {
+  if (win && !win.isDestroyed()) win.webContents.send('event', e);
+};
 // La clé Steam ne quitte jamais ce processus : l'interface sait seulement si elle existe.
 const withoutKey = ({ steamKey, ...data }) => data;
-const state = () => ({ ...withoutKey(store.data), hasSteamKey: !!store.data.steamKey, running: [...launcher.sessions.keys()], scanning: !!scanWorker, version: app.getVersion() });
+const state = () => ({
+  ...withoutKey(store.data),
+  hasSteamKey: !!store.data.steamKey,
+  running: [...launcher.sessions.keys()],
+  scanning: !!scanWorker,
+  version: app.getVersion(),
+});
 const pushState = () => send({ type: 'state', state: state() });
 
-function show() { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function show() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
 
 function createWindow() {
   const s = store.data.settings;
   win = new BrowserWindow({
-    width: 1360, height: 860, minWidth: 820, minHeight: 560, frame: false, backgroundColor: '#1b1e20', icon: ICON, show: false, fullscreen: !!s.startFullscreen,
+    width: 1360,
+    height: 860,
+    minWidth: 820,
+    minHeight: 560,
+    frame: false,
+    backgroundColor: '#1b1e20',
+    icon: ICON,
+    show: false,
+    fullscreen: !!s.startFullscreen,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.removeMenu();
   win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'));
-  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
+  win.once('ready-to-show', () => {
+    if (!process.argv.includes('--hidden')) win.show();
+  });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.on('before-input-event', (_e, i) => {
@@ -42,7 +72,12 @@ function createWindow() {
     if (i.type === 'keyDown' && i.key === 'F12' && !app.isPackaged) win.webContents.toggleDevTools();
   });
   win.on('focus', () => importHistory());
-  win.on('close', (e) => { if (!quitting && store.data.settings.closeToTray) { e.preventDefault(); win.hide(); } });
+  win.on('close', (e) => {
+    if (!quitting && store.data.settings.closeToTray) {
+      e.preventDefault();
+      win.hide();
+    }
+  });
 }
 
 function applySystemSettings() {
@@ -50,7 +85,13 @@ function applySystemSettings() {
   if (app.isPackaged && !process.env.MONOLITH_DATA) app.setLoginItemSettings({ openAtLogin: !!s.autostart, args: ['--hidden'] });
   globalShortcut.unregisterAll();
   let ok = true;
-  if (s.shortcut) { try { ok = globalShortcut.register(s.shortcut, () => (win.isVisible() && win.isFocused() ? win.minimize() : show())); } catch { ok = false; } }
+  if (s.shortcut) {
+    try {
+      ok = globalShortcut.register(s.shortcut, () => (win.isVisible() && win.isFocused() ? win.minimize() : show()));
+    } catch {
+      ok = false;
+    }
+  }
   return ok;
 }
 
@@ -61,13 +102,25 @@ const bases = new Map(); // total du lanceur au moment où chaque partie a comme
 function importHistory(force) {
   if (!force && Date.now() - historyAt < 60000) return;
   historyAt = Date.now();
-  const found = readHistory({ steamDir: store.data.steamDir, epicKnown: store.data.epicSessions, rockstarKnown: store.data.rockstarSessions, games: store.data.games, documents: app.getPath('documents') });
+  const found = readHistory({
+    steamDir: store.data.steamDir,
+    epicKnown: store.data.epicSessions,
+    rockstarKnown: store.data.rockstarSessions,
+    games: store.data.games,
+    documents: app.getPath('documents'),
+  });
   for (const g of store.data.games) if (found[g.id]) applyLauncher((store.data.stats[g.id] ||= {}), found[g.id]);
   for (const g of store.data.owned) {
-    const a = found[g.id], b = g.played;
-    if (a || b?.seconds || b?.last) applyLauncher((store.data.stats[g.id] ||= {}), { seconds: Math.max(a?.seconds || 0, b?.seconds || 0), last: Math.max(a?.last || 0, b?.last || 0) });
+    const a = found[g.id],
+      b = g.played;
+    if (a || b?.seconds || b?.last)
+      applyLauncher((store.data.stats[g.id] ||= {}), {
+        seconds: Math.max(a?.seconds || 0, b?.seconds || 0),
+        last: Math.max(a?.last || 0, b?.last || 0),
+      });
   }
-  store.save(); pushState();
+  store.save();
+  pushState();
 }
 
 // ---------- Jeux possédés, non installés ----------
@@ -77,30 +130,66 @@ const STEAM_API = (!app.isPackaged && process.env.MONOLITH_STEAM_API) || undefin
 // Rien ne part sur internet avant que l'utilisateur ait pu refuser dans l'assistant.
 const online = () => store.data.settings.onlineArt && store.data.settings.setupDone;
 const webFetch = (u, o) => net.fetch(u, { ...o, credentials: 'omit' });
-const steamKey = () => { try { return store.data.steamKey && safeStorage.decryptString(Buffer.from(store.data.steamKey, 'base64')); } catch { return null; } };
+const steamKey = () => {
+  try {
+    return store.data.steamKey && safeStorage.decryptString(Buffer.from(store.data.steamKey, 'base64'));
+  } catch {
+    return null;
+  }
+};
 
 async function refreshOwned(freshSteam) {
-  const { data } = store, info = {}, lists = {};
+  const { data } = store,
+    info = {},
+    lists = {};
   if (data.settings.ownedGames) {
     // Une source illisible garde sa dernière liste connue.
     const keep = (source) => data.owned.filter((g) => g.source === source);
-    for (const [source, read] of [['epic', epicOwned], ['gog', gogOwned]]) {
-      try { lists[source] = await read(); info[source] = { total: lists[source].length }; } catch { lists[source] = keep(source); info[source] = { total: data.ownedInfo[source]?.total || 0, error: 'Bibliothèque illisible pour l’instant.' }; }
+    for (const [source, read] of [
+      ['epic', epicOwned],
+      ['gog', gogOwned],
+    ]) {
+      try {
+        lists[source] = await read();
+        info[source] = { total: lists[source].length };
+      } catch {
+        lists[source] = keep(source);
+        info[source] = { total: data.ownedInfo[source]?.total || 0, error: 'Bibliothèque illisible pour l’instant.' };
+      }
     }
     const key = freshSteam ? null : steamKey();
     if (freshSteam || key) {
-      try { lists.steam = freshSteam || (await steamOwned(webFetch, { key, steamDir: data.steamDir, api: STEAM_API })); info.steam = { total: lists.steam.length }; } catch (e) { lists.steam = keep('steam'); info.steam = { total: data.ownedInfo.steam?.total || 0, error: e.message }; }
-    } else if (data.steamKey) { lists.steam = keep('steam'); info.steam = { total: data.ownedInfo.steam?.total || 0, error: 'Clé illisible sur ce PC. Saisis-la de nouveau.' }; }
+      try {
+        lists.steam = freshSteam || (await steamOwned(webFetch, { key, steamDir: data.steamDir, api: STEAM_API }));
+        info.steam = { total: lists.steam.length };
+      } catch (e) {
+        lists.steam = keep('steam');
+        info.steam = { total: data.ownedInfo.steam?.total || 0, error: e.message };
+      }
+    } else if (data.steamKey) {
+      lists.steam = keep('steam');
+      info.steam = { total: data.ownedInfo.steam?.total || 0, error: 'Clé illisible sur ce PC. Saisis-la de nouveau.' };
+    }
   }
   // Un jeu déjà installé, même par un autre launcher, n'a pas à être proposé à l'installation.
-  const ids = new Set(data.games.map((g) => g.id)), titles = new Set(data.games.filter((g) => g.kind !== 'tool').map((g) => norm(g.title)));
-  const old = new Map(data.owned.map((g) => [g.id, g])), out = new Map();
+  const ids = new Set(data.games.map((g) => g.id)),
+    titles = new Set(data.games.filter((g) => g.kind !== 'tool').map((g) => norm(g.title)));
+  const old = new Map(data.owned.map((g) => [g.id, g])),
+    out = new Map();
   for (const g of Object.values(lists).flat()) {
     if (ids.has(g.id) || out.has(g.id) || titles.has(norm(g.title))) continue;
     const before = old.get(g.id);
-    out.set(g.id, { ...g, kind: 'game', art: mergeArt(before?.art, g.art), artTried: before?.artTried, artVersion: before?.artVersion, addedAt: before?.addedAt || Date.now() });
+    out.set(g.id, {
+      ...g,
+      kind: 'game',
+      art: mergeArt(before?.art, g.art),
+      artTried: before?.artTried,
+      artVersion: before?.artVersion,
+      addedAt: before?.addedAt || Date.now(),
+    });
   }
-  data.owned = [...out.values()]; data.ownedInfo = info;
+  data.owned = [...out.values()];
+  data.ownedInfo = info;
   importHistory(true);
 }
 
@@ -109,25 +198,44 @@ async function refreshOwned(freshSteam) {
 function startScan() {
   if (scanWorker) return;
   const s = store.data.settings;
-  scanWorker = new Worker(path.join(__dirname, 'scanner.js'), { workerData: { monolithScan: true, options: { removable: s.removable, paths: s.scanPaths, excluded: s.excluded } } });
+  scanWorker = new Worker(path.join(__dirname, 'scanner.js'), {
+    workerData: { monolithScan: true, options: { removable: s.removable, paths: s.scanPaths, excluded: s.excluded } },
+  });
   const old = new Map(store.data.games.map((g) => [g.id, g]));
-  const finish = (e) => { if (!scanWorker) return; scanWorker = null; send(e); pushState(); };
+  const finish = (e) => {
+    if (!scanWorker) return;
+    scanWorker = null;
+    send(e);
+    pushState();
+  };
   scanWorker.on('message', (m) => {
     if (m.type === 'done') {
       const { games, drives, cancelled } = m.result;
       for (const g of games) {
         const before = old.get(g.id);
-        g.artTried = before?.artTried; g.artVersion = before?.artVersion;
+        g.artTried = before?.artTried;
+        g.artVersion = before?.artVersion;
         g.art = mergeArt(before?.art, g.art);
-        if (g.source === 'epic' && g.artVersion !== ART_VERSION && g.art.titled) { delete g.art.hero; delete g.art.titled; } // ancienne bannière avec logo incrusté
+        if (g.source === 'epic' && g.artVersion !== ART_VERSION && g.art.titled) {
+          delete g.art.hero;
+          delete g.art.titled;
+        } // ancienne bannière avec logo incrusté
       }
       const found = new Set(games.map((g) => g.id));
       const present = new Set(drives.map((d) => d.id.toLowerCase()));
       // Scan interrompu ou disque débranché : on garde les jeux déjà connus.
-      const kept = [...old.values()].filter((g) => !found.has(g.id) && (cancelled || !present.has(String(g.root).slice(0, 2).toLowerCase())));
+      const kept = [...old.values()].filter(
+        (g) => !found.has(g.id) && (cancelled || !present.has(String(g.root).slice(0, 2).toLowerCase())),
+      );
       const byRoot = new Map([...old.values()].filter((g) => !found.has(g.id)).map((g) => [String(g.root).toLowerCase(), g]));
       const renamed = new Set();
-      for (const g of games) { const before = !old.has(g.id) && byRoot.get(String(g.root).toLowerCase()); if (before) { store.transfer(before.id, g.id); renamed.add(g.id); } }
+      for (const g of games) {
+        const before = !old.has(g.id) && byRoot.get(String(g.root).toLowerCase());
+        if (before) {
+          store.transfer(before.id, g.id);
+          renamed.add(g.id);
+        }
+      }
       const added = games.filter((g) => !old.has(g.id) && !renamed.has(g.id));
       const now = Date.now();
       for (const g of games) g.addedAt = old.get(g.id)?.addedAt || now;
@@ -141,8 +249,21 @@ function startScan() {
       importHistory(true);
       store.save();
       measureSizes();
-      refreshOwned().catch(() => {}).then(() => { fetchMissingArt(); fetchMeta(); });
-      finish({ type: 'scan-done', total: games.length, added: added.length, first: old.size === 0, ms: m.result.ms, errors: m.result.errors, cancelled });
+      refreshOwned()
+        .catch(() => {})
+        .then(() => {
+          fetchMissingArt();
+          fetchMeta();
+        });
+      finish({
+        type: 'scan-done',
+        total: games.length,
+        added: added.length,
+        first: old.size === 0,
+        ms: m.result.ms,
+        errors: m.result.errors,
+        cancelled,
+      });
     } else if (m.type === 'error') finish({ type: 'scan-error', message: m.message });
     else send(m);
   });
@@ -167,11 +288,18 @@ async function fetchMissingArt(force = false) {
   try {
     const week = 7 * 864e5;
     const missing = new Set(store.data.owned.map((g) => g.id));
-    const todo = [...store.data.games, ...store.data.manual, ...store.data.owned].filter((g) => g.kind !== 'tool' && (!g.art?.cover || (!missing.has(g.id) && (!g.art?.hero || !g.art?.logo))) && (force || !g.artTried || g.artVersion !== ART_VERSION || Date.now() - g.artTried > week));
+    const todo = [...store.data.games, ...store.data.manual, ...store.data.owned].filter(
+      (g) =>
+        g.kind !== 'tool' &&
+        (!g.art?.cover || (!missing.has(g.id) && (!g.art?.hero || !g.art?.logo))) &&
+        (force || !g.artTried || g.artVersion !== ART_VERSION || Date.now() - g.artTried > week),
+    );
     for (const g of todo) {
       await artOf(g, { coverOnly: missing.has(g.id) });
     }
-  } finally { artBusy = false; }
+  } finally {
+    artBusy = false;
+  }
 }
 
 async function artOf(g, options) {
@@ -180,7 +308,8 @@ async function artOf(g, options) {
   const live = [...store.data.games, ...store.data.manual, ...store.data.owned].find((x) => x.id === g.id);
   if (!live) return;
   if (art) live.art = { ...live.art, ...art };
-  live.artTried = Date.now(); live.artVersion = ART_VERSION;
+  live.artTried = Date.now();
+  live.artVersion = ART_VERSION;
   store.save();
   send({ type: 'art', id: g.id, art: live.art });
 }
@@ -191,71 +320,150 @@ async function fetchMeta() {
   if (metaBusy || !online()) return;
   metaBusy = true;
   try {
-    const { meta } = store.data, month = 30 * DAY;
-    const todo = [...store.data.games, ...store.data.manual, ...store.data.owned].filter((g) => g.kind !== 'tool' && (!meta[g.id] || (!meta[g.id].released && Date.now() - meta[g.id].at > month)));
-    let done = 0, failures = 0;
-    await Promise.all(Array.from({ length: 5 }, async () => {
-      while (todo.length && failures < 5) {
-        const g = todo.shift();
-        try { store.data.meta[g.id] = { ...(await findMeta(webFetch, { ...g, title: store.data.edits[g.id]?.title || g.title })), at: Date.now() }; } catch { failures++; continue; }
-        if (++done % 50 === 0) pushState();
-      }
-    }));
-    if (done) { store.save(); pushState(); }
-  } finally { metaBusy = false; }
+    const { meta } = store.data,
+      month = 30 * DAY;
+    const todo = [...store.data.games, ...store.data.manual, ...store.data.owned].filter(
+      (g) => g.kind !== 'tool' && (!meta[g.id] || (!meta[g.id].released && Date.now() - meta[g.id].at > month)),
+    );
+    let done = 0,
+      failures = 0;
+    await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        while (todo.length && failures < 5) {
+          const g = todo.shift();
+          try {
+            store.data.meta[g.id] = {
+              ...(await findMeta(webFetch, { ...g, title: store.data.edits[g.id]?.title || g.title })),
+              at: Date.now(),
+            };
+          } catch {
+            failures++;
+            continue;
+          }
+          if (++done % 50 === 0) pushState();
+        }
+      }),
+    );
+    if (done) {
+      store.save();
+      pushState();
+    }
+  } finally {
+    metaBusy = false;
+  }
 }
 
 // Steam connaît déjà la taille de ses jeux ; les autres sont mesurés une fois par semaine.
 function measureSizes() {
-  const { games, manual, sizes } = store.data, now = Date.now();
+  const { games, manual, sizes } = store.data,
+    now = Date.now();
   for (const g of games) if (g.bytes) sizes[g.id] = { bytes: g.bytes, at: now };
   if (sizeWorker) return;
-  const todo = [...games, ...manual].filter((g) => !g.bytes && g.root && path.dirname(g.root) !== g.root && !(sizes[g.id] && now - sizes[g.id].at < 7 * DAY)).map(({ id, root }) => ({ id, root }));
+  const todo = [...games, ...manual]
+    .filter((g) => !g.bytes && g.root && path.dirname(g.root) !== g.root && !(sizes[g.id] && now - sizes[g.id].at < 7 * DAY))
+    .map(({ id, root }) => ({ id, root }));
   if (!todo.length) return;
   sizeWorker = new Worker(path.join(__dirname, 'sizes.js'), { workerData: { monolithSizes: todo } });
-  sizeWorker.on('message', ({ id, bytes }) => { store.data.sizes[id] = { bytes, at: Date.now() }; });
+  sizeWorker.on('message', ({ id, bytes }) => {
+    store.data.sizes[id] = { bytes, at: Date.now() };
+  });
   sizeWorker.on('error', () => {});
-  sizeWorker.on('exit', () => { sizeWorker = null; store.save(); pushState(); });
+  sizeWorker.on('exit', () => {
+    sizeWorker = null;
+    store.save();
+    pushState();
+  });
 }
 
 // ---------- Ajout manuel ----------
 
 async function addPath(p) {
   let exe = path.normalize(p);
-  let args = '', cwd = null;
+  let args = '',
+    cwd = null;
   let title = path.basename(exe, path.extname(exe));
   if (/\.lnk$/i.test(exe)) {
     const l = shell.readShortcutLink(exe);
-    exe = l.target; args = l.args || ''; cwd = l.cwd || null;
+    exe = l.target;
+    args = l.args || '';
+    cwd = l.cwd || null;
   }
   const stat = await fsp.stat(exe).catch(() => null);
   if (!stat) return null;
-  let root = path.dirname(exe), candidates = [exe], procNames = [];
+  let root = path.dirname(exe),
+    candidates = [exe],
+    procNames = [];
   if (stat.isDirectory()) {
-    root = exe; title = path.basename(root);
+    root = exe;
+    title = path.basename(root);
     const r = await pickExe(root, [title]);
     if (!r.exe) return null;
     ({ exe, candidates, procNames } = r);
   } else if (!/\.(exe|bat|cmd)$/i.test(exe)) return null;
   const known = [...store.data.games, ...store.data.manual].find((g) => (g.exe || '').toLowerCase() === exe.toLowerCase() && !args);
-  if (known) { store.edit([known.id], { hidden: null, confirmed: true }); return known.id; }
-  const game = { id: idFor('manual', `${exe}|${args}`), source: 'manual', kind: 'game', confidence: 'high', title: prettyTitle(title, true), root, exe, args, cwd, candidates, procNames, uri: null, art: {}, addedAt: Date.now() };
+  if (known) {
+    store.edit([known.id], { hidden: null, confirmed: true });
+    return known.id;
+  }
+  const game = {
+    id: idFor('manual', `${exe}|${args}`),
+    source: 'manual',
+    kind: 'game',
+    confidence: 'high',
+    title: prettyTitle(title, true),
+    root,
+    exe,
+    args,
+    cwd,
+    candidates,
+    procNames,
+    uri: null,
+    art: {},
+    addedAt: Date.now(),
+  };
   if (!store.data.manual.some((g) => g.id === game.id)) store.data.manual.push(game);
   return game.id;
 }
 
 async function addPaths(paths, folder = null) {
   const ids = [];
-  for (const p of paths) { const id = await addPath(p).catch(() => null); if (id) ids.push(id); }
+  for (const p of paths) {
+    const id = await addPath(p).catch(() => null);
+    if (id) ids.push(id);
+  }
   if (folder) store.edit(ids, { folder });
-  store.save(); pushState(); fetchMissingArt(); fetchMeta(); measureSizes();
+  store.save();
+  pushState();
+  fetchMissingArt();
+  fetchMeta();
+  measureSizes();
   return { ids, rejected: paths.length - ids.length };
 }
 
 // ---------- Communication avec l'interface ----------
 
-const EDITABLE = ['title', 'folder', 'favorite', 'hidden', 'confirmed', 'exeOverride', 'args', 'cwd', 'admin', 'launchMode', 'cover', 'hero', 'notes', 'tags', 'extraHours', 'color'];
-const pick = async (options) => { const r = await dialog.showOpenDialog(win, options); return r.canceled ? [] : r.filePaths; };
+const EDITABLE = [
+  'title',
+  'folder',
+  'favorite',
+  'hidden',
+  'confirmed',
+  'exeOverride',
+  'args',
+  'cwd',
+  'admin',
+  'launchMode',
+  'cover',
+  'hero',
+  'notes',
+  'tags',
+  'extraHours',
+  'color',
+];
+const pick = async (options) => {
+  const r = await dialog.showOpenDialog(win, options);
+  return r.canceled ? [] : r.filePaths;
+};
 
 const handlers = {
   state,
@@ -268,47 +476,101 @@ const handlers = {
     const own = store.data.edits[id] || {};
     let used;
     // Des options personnelles ne passent pas par un launcher : elles imposent le lancement direct.
-    try { used = await launcher.launch({ ...g, custom: !!(own.args || own.admin || own.exeOverride) }, mode); } catch (e) { return { error: e.message }; }
+    try {
+      used = await launcher.launch({ ...g, custom: !!(own.args || own.admin || own.exeOverride) }, mode);
+    } catch (e) {
+      return { error: e.message };
+    }
     (store.data.stats[id] ||= {}).last = Date.now();
-    store.save(); pushState();
+    store.save();
+    pushState();
     const how = store.data.settings.onLaunch;
-    if (how === 'minimize') win.minimize(); else if (how === 'tray') win.hide();
+    if (how === 'minimize') win.minimize();
+    else if (how === 'tray') win.hide();
     return { used };
   },
   stopTracking: (id) => launcher.sessions.get(id)?.stop(),
   saveSettings(patch) {
-    Object.assign(store.data.settings, patch); store.save();
+    Object.assign(store.data.settings, patch);
+    store.save();
     const system = ['autostart', 'shortcut'].some((k) => k in patch);
-    if (patch.onlineArt || patch.setupDone) { fetchMissingArt(); fetchMeta(); }
-    if ('ownedGames' in patch) refreshOwned().catch(() => {}).then(() => fetchMissingArt());
+    if (patch.onlineArt || patch.setupDone) {
+      fetchMissingArt();
+      fetchMeta();
+    }
+    if ('ownedGames' in patch)
+      refreshOwned()
+        .catch(() => {})
+        .then(() => fetchMissingArt());
     return system ? applySystemSettings() : true;
   },
   edit(ids, patch) {
     store.edit(ids, Object.fromEntries(Object.entries(patch).filter(([k]) => EDITABLE.includes(k))));
     pushState();
   },
-  saveFolder(f) { const r = store.saveFolder(f); pushState(); return r; },
-  deleteFolder(id) { store.deleteFolder(id); pushState(); },
+  saveFolder(f) {
+    const r = store.saveFolder(f);
+    pushState();
+    return r;
+  },
+  deleteFolder(id) {
+    store.deleteFolder(id);
+    pushState();
+  },
   async addGames(kind, folder) {
-    const paths = await pick(kind === 'folder'
-      ? { title: 'Choisir le dossier du jeu', properties: ['openDirectory', 'multiSelections'] }
-      : { title: 'Choisir un ou plusieurs jeux', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Jeux et raccourcis', extensions: ['exe', 'lnk', 'bat', 'cmd'] }] });
+    const paths = await pick(
+      kind === 'folder'
+        ? { title: 'Choisir le dossier du jeu', properties: ['openDirectory', 'multiSelections'] }
+        : {
+            title: 'Choisir un ou plusieurs jeux',
+            properties: ['openFile', 'multiSelections'],
+            filters: [{ name: 'Jeux et raccourcis', extensions: ['exe', 'lnk', 'bat', 'cmd'] }],
+          },
+    );
     return paths.length ? addPaths(paths, folder) : null;
   },
   addPaths,
-  removeManual(id) { store.data.manual = store.data.manual.filter((g) => g.id !== id); delete store.data.edits[id]; store.save(); pushState(); },
-  async pickExe(id) { return (await pick({ title: 'Choisir l’exécutable', defaultPath: store.game(id)?.root, properties: ['openFile'], filters: [{ name: 'Exécutables', extensions: ['exe', 'bat', 'cmd'] }] }))[0] || null; },
+  removeManual(id) {
+    store.data.manual = store.data.manual.filter((g) => g.id !== id);
+    delete store.data.edits[id];
+    store.save();
+    pushState();
+  },
+  async pickExe(id) {
+    return (
+      (
+        await pick({
+          title: 'Choisir l’exécutable',
+          defaultPath: store.game(id)?.root,
+          properties: ['openFile'],
+          filters: [{ name: 'Exécutables', extensions: ['exe', 'bat', 'cmd'] }],
+        })
+      )[0] || null
+    );
+  },
   async pickImage() {
-    const [src] = await pick({ title: 'Choisir une image', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'] }] });
+    const [src] = await pick({
+      title: 'Choisir une image',
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'] }],
+    });
     if (!src) return null;
     const dest = path.join(store.dir, 'images', `perso-${Date.now().toString(36)}${path.extname(src).toLowerCase()}`);
     await fsp.copyFile(src, dest); // copie : l'original peut être déplacé sans risque
     return dest;
   },
-  async pickFolder() { return (await pick({ properties: ['openDirectory'] }))[0] || null; },
-  openFolder(id) { const g = store.game(id); if (g?.root) shell.openPath(g.root); },
+  async pickFolder() {
+    return (await pick({ properties: ['openDirectory'] }))[0] || null;
+  },
+  openFolder(id) {
+    const g = store.game(id);
+    if (g?.root) shell.openPath(g.root);
+  },
   async exportData() {
-    const r = await dialog.showSaveDialog(win, { defaultPath: 'monolith-sauvegarde.json', filters: [{ name: 'Sauvegarde Monolith', extensions: ['json'] }] });
+    const r = await dialog.showSaveDialog(win, {
+      defaultPath: 'monolith-sauvegarde.json',
+      filters: [{ name: 'Sauvegarde Monolith', extensions: ['json'] }],
+    });
     if (r.canceled) return false;
     await fsp.writeFile(r.filePath, JSON.stringify(withoutKey(store.data), null, 1)); // sans la clé Steam
     return true;
@@ -316,11 +578,16 @@ const handlers = {
   async importData() {
     const [f] = await pick({ properties: ['openFile'], filters: [{ name: 'Sauvegarde Monolith', extensions: ['json'] }] });
     if (!f) return false;
-    const d = JSON.parse(await fsp.readFile(f, 'utf8').catch(() => 'null') || 'null');
+    const d = JSON.parse((await fsp.readFile(f, 'utf8').catch(() => 'null')) || 'null');
     if (!d?.settings || !Array.isArray(d.games)) return { error: 'Ce fichier n’est pas une sauvegarde Monolith.' };
-    store.flush(); fs.copyFileSync(store.file, path.join(store.dir, 'avant-import.json'));
+    store.flush();
+    fs.copyFileSync(store.file, path.join(store.dir, 'avant-import.json'));
     const { steamKey: mine } = store.data;
-    store.data = store.sanitize({ ...d, steamKey: null }); store.data.steamKey = mine; store.flush(); applySystemSettings(); pushState();
+    store.data = store.sanitize({ ...d, steamKey: null });
+    store.data.steamKey = mine;
+    store.flush();
+    applySystemSettings();
+    pushState();
     return true;
   },
   fetchArt: () => fetchMissingArt(true),
@@ -333,23 +600,41 @@ const handlers = {
   async install(id) {
     const g = store.data.owned.find((x) => x.id === id);
     if (!g?.installUri) return { error: 'Installation impossible depuis Monolith pour ce jeu.' };
-    try { await shell.openExternal(g.installUri); return {}; } catch { return { error: 'Le launcher ne s’est pas ouvert. Vérifie qu’il est installé.' }; }
+    try {
+      await shell.openExternal(g.installUri);
+      return {};
+    } catch {
+      return { error: 'Le launcher ne s’est pas ouvert. Vérifie qu’il est installé.' };
+    }
   },
   openSteamKeyPage: () => shell.openExternal('https://steamcommunity.com/dev/apikey'),
   async setSteamKey(raw) {
     const key = String(raw || '').trim();
     if (!validKey(key)) return { error: 'Une clé Steam fait 32 caractères, avec des chiffres et des lettres de A à F.' };
-    if (!safeStorage.isEncryptionAvailable()) return { error: 'Windows ne permet pas de chiffrer la clé sur cette session. Je ne l’enregistre pas.' };
+    if (!safeStorage.isEncryptionAvailable())
+      return { error: 'Windows ne permet pas de chiffrer la clé sur cette session. Je ne l’enregistre pas.' };
     let games;
-    try { games = await steamOwned(webFetch, { key, steamDir: store.data.steamDir, api: STEAM_API }); } catch (e) { return { error: e.message }; }
+    try {
+      games = await steamOwned(webFetch, { key, steamDir: store.data.steamDir, api: STEAM_API });
+    } catch (e) {
+      return { error: e.message };
+    }
     store.data.steamKey = safeStorage.encryptString(key).toString('base64');
-    await refreshOwned(games); fetchMissingArt(); fetchMeta();
+    await refreshOwned(games);
+    fetchMissingArt();
+    fetchMeta();
     return { total: games.length };
   },
-  async removeSteamKey() { store.data.steamKey = null; store.data.owned = store.data.owned.filter((g) => g.source !== 'steam'); await refreshOwned(); store.flush(); if (fs.existsSync(`${store.file}.bak`)) store.flush(); },
+  async removeSteamKey() {
+    store.data.steamKey = null;
+    store.data.owned = store.data.owned.filter((g) => g.source !== 'steam');
+    await refreshOwned();
+    store.flush();
+    if (fs.existsSync(`${store.file}.bak`)) store.flush();
+  },
   window(action) {
     if (action === 'min') win.minimize();
-    if (action === 'max') (win.isMaximized() ? win.unmaximize() : win.maximize());
+    if (action === 'max') win.isMaximized() ? win.unmaximize() : win.maximize();
     if (action === 'full') win.setFullScreen(!win.isFullScreen());
     if (action === 'close') win.close();
   },
@@ -373,7 +658,8 @@ else {
           setTimeout(() => importHistory(true), 15000);
           if (store.data.settings.restoreAfter || e.failed) show();
         }
-        send(e); pushState();
+        send(e);
+        pushState();
       },
     });
     for (const [name, fn] of Object.entries(handlers)) ipcMain.handle(name, (_e, ...a) => fn(...a));
@@ -382,9 +668,27 @@ else {
     tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
     tray.setToolTip('Monolith');
     tray.on('click', show);
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Ouvrir Monolith', click: show }, { type: 'separator' }, { label: 'Quitter', click: () => { quitting = true; app.quit(); } }]));
-    win.webContents.once('did-finish-load', () => { if (store.data.settings.scanOnStart || !store.data.lastScan) startScan(); });
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Ouvrir Monolith', click: show },
+        { type: 'separator' },
+        {
+          label: 'Quitter',
+          click: () => {
+            quitting = true;
+            app.quit();
+          },
+        },
+      ]),
+    );
+    win.webContents.once('did-finish-load', () => {
+      if (store.data.settings.scanOnStart || !store.data.lastScan) startScan();
+    });
   });
-  app.on('before-quit', () => { quitting = true; launcher?.stopAll(); store?.flush(); });
+  app.on('before-quit', () => {
+    quitting = true;
+    launcher?.stopAll();
+    store?.flush();
+  });
   app.on('window-all-closed', () => app.quit());
 }

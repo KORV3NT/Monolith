@@ -15,13 +15,18 @@ async function download(fetch, url, dir) {
   if (!r?.ok || !/^image\/(jpeg|png|webp)/.test(type)) return null;
   const buf = Buffer.from(await r.arrayBuffer());
   if (buf.length < 1000 || buf.length > 20e6) return null;
-  const file = path.join(dir, `${crypto.createHash('sha1').update(url).digest('hex').slice(0, 16)}.${type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg'}`);
+  const file = path.join(
+    dir,
+    `${crypto.createHash('sha1').update(url).digest('hex').slice(0, 16)}.${type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg'}`,
+  );
   await fsp.writeFile(file, buf);
   return file;
 }
 
 async function steamSearch(fetch, title) {
-  const r = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&l=french&cc=FR`, { signal: AbortSignal.timeout(15000) }).catch(() => null);
+  const r = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&l=french&cc=FR`, {
+    signal: AbortSignal.timeout(15000),
+  }).catch(() => null);
   if (!r?.ok) return null;
   const items = (await r.json().catch(() => null))?.items || [];
   const n = norm(title);
@@ -56,7 +61,9 @@ const images = (g) => {
 
 async function gogImages(fetch, game, steamId) {
   const release = releaseOf(game, steamId);
-  const exact = release ? images((await gamesDb(fetch, `/platforms/${release[0]}/external_releases/${encodeURIComponent(release[1])}`))?.game) : {};
+  const exact = release
+    ? images((await gamesDb(fetch, `/platforms/${release[0]}/external_releases/${encodeURIComponent(release[1])}`))?.game)
+    : {};
   if (exact.cover && exact.hero) return exact;
   // Rien ou fiche incomplète : recherche par titre, en exigeant le même nom.
   const title = ALIASES[norm(game.title)] || game.title;
@@ -78,7 +85,7 @@ async function findArt(fetch, game, dir, { coverOnly = false } = {}) {
     if (hit) {
       art.cover ||= await download(fetch, `${CDN}/${hit.id}/library_600x900.jpg`, dir);
       if (!coverOnly) art.hero ||= await download(fetch, `${CDN}/${hit.id}/library_hero.jpg`, dir);
-      art.header ||= await download(fetch, `${CDN}/${hit.id}/header.jpg`, dir) || await download(fetch, hit.tiny_image, dir);
+      art.header ||= (await download(fetch, `${CDN}/${hit.id}/header.jpg`, dir)) || (await download(fetch, hit.tiny_image, dir));
       if (!coverOnly) art.logo ||= await download(fetch, `${CDN}/${hit.id}/logo.png`, dir);
     }
   }
@@ -88,7 +95,10 @@ async function findArt(fetch, game, dir, { coverOnly = false } = {}) {
     if (!coverOnly) art.hero ||= await download(fetch, gog.hero, dir);
   }
   // Bannière Epic en dernier recours : elle contient déjà le logo du jeu.
-  if (!coverOnly && !art.hero && game.artUrls) { art.hero = await download(fetch, game.artUrls.hero, dir); art.titled = !!art.hero; }
+  if (!coverOnly && !art.hero && game.artUrls) {
+    art.hero = await download(fetch, game.artUrls.hero, dir);
+    art.titled = !!art.hero;
+  }
   return art;
 }
 
@@ -106,7 +116,13 @@ async function findMeta(fetch, game) {
     const items = (await ask(`/games?title=${encodeURIComponent(title)}`))?.items || [];
     found = items.find((i) => i.type === 'game' && Object.values(i.title || {}).some((t) => norm(t) === norm(title))) || found;
   }
-  return found ? { released: Date.parse(found.first_release_date) || null, genres: (found.genres || []).map((x) => x.name?.['*'] || x.name?.['en-US']).filter(Boolean), rating: found.aggregated_rating || null } : {};
+  return found
+    ? {
+        released: Date.parse(found.first_release_date) || null,
+        genres: (found.genres || []).map((x) => x.name?.['*'] || x.name?.['en-US']).filter(Boolean),
+        rating: found.aggregated_rating || null,
+      }
+    : {};
 }
 
 module.exports = { findArt, findMeta, releaseOf };

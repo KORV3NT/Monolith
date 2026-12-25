@@ -12,8 +12,16 @@ const field = (n, data) => Buffer.concat([Buffer.from([(n << 3) | 2, data.length
 const product = (uid, dir) => field(1, Buffer.concat([field(1, uid), field(2, uid), field(3, field(1, dir))]));
 
 test('lit les jeux Battle.net, sans l’agent ni le client', () => {
-  const db = Buffer.concat([product('agent', 'c:/ProgramData/Battle.net/Agent'), product('bna', 'C:/Program Files (x86)/Battle.net'), product('wowf', 'C:/Games/World of Warcraft'), product('prometheus', 'C:/Games/Overwatch')]);
-  assert.deepEqual(parseProducts(db), [{ uid: 'wowf', dir: 'C:\\Games\\World of Warcraft' }, { uid: 'prometheus', dir: 'C:\\Games\\Overwatch' }]);
+  const db = Buffer.concat([
+    product('agent', 'c:/ProgramData/Battle.net/Agent'),
+    product('bna', 'C:/Program Files (x86)/Battle.net'),
+    product('wowf', 'C:/Games/World of Warcraft'),
+    product('prometheus', 'C:/Games/Overwatch'),
+  ]);
+  assert.deepEqual(parseProducts(db), [
+    { uid: 'wowf', dir: 'C:\\Games\\World of Warcraft' },
+    { uid: 'prometheus', dir: 'C:\\Games\\Overwatch' },
+  ]);
 });
 test('choisit la commande Battle.net', () => {
   assert.equal(command('wowf'), 'launch WoWF');
@@ -22,13 +30,17 @@ test('choisit la commande Battle.net', () => {
 });
 test('reconnaît dans le journal que Battle.net a pris le jeu en charge', () => {
   const dir = tmp();
-  fs.writeFileSync(path.join(dir, 'battle.net-1.log'), 'D 2030-01-15 10:00:07.000000 [InstallInfo] {Main} Operation status changed: opType=Execute oldStatus=Off newStatus=Pending agentUid=wowf\n');
+  fs.writeFileSync(
+    path.join(dir, 'battle.net-1.log'),
+    'D 2030-01-15 10:00:07.000000 [InstallInfo] {Main} Operation status changed: opType=Execute oldStatus=Off newStatus=Pending agentUid=wowf\n',
+  );
   assert.equal(acknowledged('wowf', Date.parse('2030-01-15T10:00:00'), dir), true);
   assert.equal(acknowledged('wowf', Date.parse('2030-01-15T10:01:00'), dir), false);
   assert.equal(acknowledged('prometheus', 0, dir), false);
 });
 test('mode automatique', async () => {
-  const dir = tmp(), exe = path.join(dir, 'Jeu.exe');
+  const dir = tmp(),
+    exe = path.join(dir, 'Jeu.exe');
   fs.writeFileSync(exe, 'MZ sans rien');
   const steam = { source: 'steam', uri: 'steam://rungameid/1', exe };
   assert.equal(await chooseMode(steam, true), 'launcher'); // rien ne prouve qu'il se reconnecte

@@ -25,14 +25,21 @@ function processes() {
   return new Promise((resolve) => {
     execFile('tasklist.exe', ['/fo', 'csv', '/nh'], { windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, out) => {
       if (err) return resolve(null);
-      resolve([...out.matchAll(/^"([^"]+)","(\d+)"/gm)].map((m) => ({ name: m[1].replace(/\.exe$/i, '').toLowerCase(), pid: Number(m[2]) })));
+      resolve(
+        [...out.matchAll(/^"([^"]+)","(\d+)"/gm)].map((m) => ({ name: m[1].replace(/\.exe$/i, '').toLowerCase(), pid: Number(m[2]) })),
+      );
     });
   });
 }
 
 // true : vivant ; false : terminé ; null : protégé (anti-triche), impossible à dire sans la liste complète
 function alive(pid) {
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'ESRCH' ? false : null; }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'ESRCH' ? false : null;
+  }
 }
 
 async function fileHas(file, needle) {
@@ -42,7 +49,9 @@ async function fileHas(file, needle) {
       if ((tail + chunk).includes(needle)) return true;
       tail = chunk.slice(-needle.length);
     }
-  } catch { /* fichier absent ou protégé */ }
+  } catch {
+    /* fichier absent ou protégé */
+  }
   return false;
 }
 
@@ -111,7 +120,10 @@ class Launcher {
     if (game.admin || !/\.exe$/i.test(exe)) return this.shellStart(exe, args, cwd, game.admin);
     return new Promise((resolve, reject) => {
       const child = spawn(exe, args, { cwd, detached: true, stdio: 'ignore' });
-      child.once('spawn', () => { child.unref(); resolve(); });
+      child.once('spawn', () => {
+        child.unref();
+        resolve();
+      });
       child.once('error', (e) => {
         // L'exécutable réclame les droits administrateur : Windows affiche sa demande habituelle.
         if (e.code === 'EACCES' || e.code === 'UNKNOWN') this.shellStart(exe, args, cwd, true).then(resolve, reject);
@@ -125,9 +137,12 @@ class Launcher {
     const quoted = args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ');
     const cmd = `$p=@{FilePath=$env:MONO_EXE;WorkingDirectory=$env:MONO_CWD}; if($env:MONO_ARGS){$p.ArgumentList=$env:MONO_ARGS}; ${admin ? "$p.Verb='RunAs';" : ''} Start-Process @p -ErrorAction Stop`;
     return new Promise((resolve, reject) => {
-      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd],
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', cmd],
         { windowsHide: true, env: { ...process.env, MONO_EXE: exe, MONO_CWD: cwd, MONO_ARGS: quoted } },
-        (err) => (err ? reject(new Error('Lancement annulé ou refusé par Windows.')) : resolve()));
+        (err) => (err ? reject(new Error('Lancement annulé ou refusé par Windows.')) : resolve()),
+      );
     });
   }
 
@@ -153,7 +168,10 @@ class Launcher {
     const tick = async () => {
       const now = Date.now();
       const states = s.pids.map(alive);
-      if (states.includes(true)) { s.lastSeen = now; return; }
+      if (states.includes(true)) {
+        s.lastSeen = now;
+        return;
+      }
       // Processus protégé : seule la liste complète fait foi, à un rythme plus lent.
       if (states.includes(null) && now - s.listedAt < LIST_EVERY) return;
       if (!s.start && now - s.listedAt < LIST_EVERY) return;
@@ -162,20 +180,42 @@ class Launcher {
       if (!list || !this.sessions.has(game.id)) return;
       const mine = list.filter((p) => names.has(p.name) && !(COMMON.test(p.name) && before.has(p.pid)));
       const real = mine.filter((p) => !RELAY.test(p.name));
-      if (real.length && !s.real) { s.real = true; s.realStart = now; }
+      if (real.length && !s.real) {
+        s.real = true;
+        s.realStart = now;
+      }
       s.pids = (s.real ? real : mine).map((p) => p.pid);
-      if (s.pids.length) { s.start ??= s.asked; s.lastSeen = Date.now(); return; }
-      if (!s.start) { if (now - s.asked > patience) finish(0, true); return; }
+      if (s.pids.length) {
+        s.start ??= s.asked;
+        s.lastSeen = Date.now();
+        return;
+      }
+      if (!s.start) {
+        if (now - s.asked > patience) finish(0, true);
+        return;
+      }
       // Seul un relais est passé : le jeu peut encore mettre du temps à arriver.
       if (!s.real && hasReal && now - s.asked < patience) return;
       // Un jeu qui a vraiment tourné s'arrête tout de suite ; un démarrage très bref peut cacher un second processus.
       const grace = s.real && s.lastSeen - s.realStart > QUICK_EXIT ? 1500 : 8000;
-      if (now - s.lastSeen >= grace) { const ms = s.lastSeen - s.start; finish(Math.round(ms / 1000), ms < QUICK_EXIT); }
+      if (now - s.lastSeen >= grace) {
+        const ms = s.lastSeen - s.start;
+        finish(Math.round(ms / 1000), ms < QUICK_EXIT);
+      }
     };
-    s.timer = setInterval(() => { if (!busy) { busy = true; tick().finally(() => { busy = false; }); } }, TICK);
+    s.timer = setInterval(() => {
+      if (!busy) {
+        busy = true;
+        tick().finally(() => {
+          busy = false;
+        });
+      }
+    }, TICK);
   }
 
-  stopAll() { for (const s of [...this.sessions.values()]) s.stop(); }
+  stopAll() {
+    for (const s of [...this.sessions.values()]) s.stop();
+  }
 }
 
 module.exports = { Launcher, splitArgs, chooseMode, steamReconnects };

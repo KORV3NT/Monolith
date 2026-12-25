@@ -2,16 +2,55 @@
 // Un design = une mise en page (classe CSS « d-… ») + des réglages de départ, tous modifiables ensuite.
 const DESIGNS = {
   cinema: {
-    name: 'Cinéma', text: 'Le jeu choisi remplit l’écran, comme sur une console.',
-    set: { theme: 'nuit', titleFont: 'Unbounded', bodyFont: 'Onest', radius: 14, cardWidth: 170, gap: 18, hover: 'lift', ratio: 'portrait', bgDim: 0, bgBlur: 0, sidebar: 'left' },
+    name: 'Cinéma',
+    text: 'Le jeu choisi remplit l’écran, comme sur une console.',
+    set: {
+      theme: 'nuit',
+      titleFont: 'Unbounded',
+      bodyFont: 'Onest',
+      radius: 14,
+      cardWidth: 170,
+      gap: 18,
+      hover: 'lift',
+      ratio: 'portrait',
+      bgDim: 0,
+      bgBlur: 0,
+      sidebar: 'left',
+    },
   },
   verre: {
-    name: 'Verre', text: 'Des panneaux translucides qui flottent sur l’illustration.',
-    set: { theme: 'lagon', titleFont: 'Onest', bodyFont: 'Onest', radius: 18, cardWidth: 180, gap: 20, hover: 'glow', ratio: 'portrait', bgDim: 25, bgBlur: 6, sidebar: 'left' },
+    name: 'Verre',
+    text: 'Des panneaux translucides qui flottent sur l’illustration.',
+    set: {
+      theme: 'lagon',
+      titleFont: 'Onest',
+      bodyFont: 'Onest',
+      radius: 18,
+      cardWidth: 180,
+      gap: 20,
+      hover: 'glow',
+      ratio: 'portrait',
+      bgDim: 25,
+      bgBlur: 6,
+      sidebar: 'left',
+    },
   },
   galerie: {
-    name: 'Galerie', text: 'Clair et aéré, grandes jaquettes, et une fenêtre par jeu.',
-    set: { theme: 'craie', titleFont: 'Bricolage Grotesque', bodyFont: 'Onest', radius: 20, cardWidth: 216, gap: 28, hover: 'lift', ratio: 'portrait', bgDim: 0, bgBlur: 0, sidebar: 'left' },
+    name: 'Galerie',
+    text: 'Clair et aéré, grandes jaquettes, et une fenêtre par jeu.',
+    set: {
+      theme: 'craie',
+      titleFont: 'Bricolage Grotesque',
+      bodyFont: 'Onest',
+      radius: 20,
+      cardWidth: 216,
+      gap: 28,
+      hover: 'lift',
+      ratio: 'portrait',
+      bgDim: 0,
+      bgBlur: 0,
+      sidebar: 'left',
+    },
   },
 };
 const THEMES = {
@@ -24,8 +63,39 @@ const THEMES = {
   ambre: { name: 'Ambre', bg: '#17120a', surface: '#2e2514', text: '#fdf4dc', accent: '#ffc03d' },
   sable: { name: 'Sable', bg: '#eadfce', surface: '#f8f1e5', text: '#2a2018', accent: '#c0431c' },
 };
-const FONTS = ['Onest', 'Unbounded', 'Bricolage Grotesque', 'Bahnschrift', 'Segoe UI', 'Arial', 'Candara', 'Constantia', 'Corbel', 'Cambria', 'Consolas', 'Franklin Gothic Medium', 'Georgia', 'Impact', 'Palatino Linotype', 'Trebuchet MS', 'Verdana'];
-const SOURCES = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft', riot: 'Riot', xbox: 'Xbox', battlenet: 'Battle.net', ea: 'EA', rockstar: 'Rockstar', disk: 'Trouvé sur le disque', manual: 'Ajouté à la main', autre: 'Autre' };
+const FONTS = [
+  'Onest',
+  'Unbounded',
+  'Bricolage Grotesque',
+  'Bahnschrift',
+  'Segoe UI',
+  'Arial',
+  'Candara',
+  'Constantia',
+  'Corbel',
+  'Cambria',
+  'Consolas',
+  'Franklin Gothic Medium',
+  'Georgia',
+  'Impact',
+  'Palatino Linotype',
+  'Trebuchet MS',
+  'Verdana',
+];
+const SOURCES = {
+  steam: 'Steam',
+  epic: 'Epic Games',
+  gog: 'GOG',
+  ubisoft: 'Ubisoft',
+  riot: 'Riot',
+  xbox: 'Xbox',
+  battlenet: 'Battle.net',
+  ea: 'EA',
+  rockstar: 'Rockstar',
+  disk: 'Trouvé sur le disque',
+  manual: 'Ajouté à la main',
+  autre: 'Autre',
+};
 // Tracés 24 x 24
 const ICONS = {
   play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke-linejoin="round"/>',

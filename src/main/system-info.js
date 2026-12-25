@@ -24,10 +24,18 @@ $runs=@(foreach($p in $ua.Property){ $b=$ua.GetValue($p); if($b.Length -ge 68){ 
 function systemInfo() {
   return new Promise((resolve, reject) => {
     const encoded = Buffer.from(SCRIPT, 'utf16le').toString('base64');
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
-      { windowsHide: true, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' }, (err, stdout) => {
-        try { resolve(JSON.parse(stdout.replace(/^\uFEFF/, ''))); } catch (e) { reject(err || e); }
-      });
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      { windowsHide: true, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' },
+      (err, stdout) => {
+        try {
+          resolve(JSON.parse(stdout.replace(/^\uFEFF/, '')));
+        } catch (e) {
+          reject(err || e);
+        }
+      },
+    );
   });
 }
 

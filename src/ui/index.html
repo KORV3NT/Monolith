@@ -1,48 +1,74 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:">
-<title>Monolith</title>
-<link rel="stylesheet" href="style.css">
-<style id="custom-css"></style>
-</head>
-<body>
-<div id="backdrop" aria-hidden="true"></div>
-<header id="titlebar">
-  <div class="brand"><svg viewBox="0 0 44 86" aria-hidden="true"><path d="M0 6 28 0v86L0 80z" fill="currentColor"/><path d="M28 0l14 8v70l-14 8z" fill="var(--accent)"/></svg><span>Monolith</span></div>
-  <div class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg><input id="search" type="search" placeholder="Chercher un jeu ou un tag" aria-label="Chercher un jeu" title="Ctrl+F" spellcheck="false"></div>
-  <div class="actions">
-    <time id="clock" hidden></time>
-    <button id="btn-add" data-icon="plus" title="Ajouter"></button>
-    <button id="btn-scan" data-icon="refresh" title="Scanner"></button>
-    <button id="btn-settings" data-icon="sliders" title="Personnaliser"></button>
-  </div>
-  <div class="win">
-    <button data-win="min" aria-label="Réduire"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
-    <button data-win="max" aria-label="Agrandir"><svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z"/></svg></button>
-    <button data-win="close" aria-label="Fermer"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
-  </div>
-</header>
-<div id="scanbar" hidden role="status"><span></span><button id="scan-cancel">Arrêter</button></div>
-<div id="layout">
-  <section id="spot" aria-label="Jeu choisi"></section>
-  <nav id="sidebar" aria-label="Bibliothèque"></nav>
-  <main id="main" tabindex="-1"></main>
-  <div id="shade" hidden></div>
-  <aside id="detail" tabindex="-1" hidden aria-label="Fiche du jeu"></aside>
-</div>
-<div id="selection" hidden></div>
-<div id="menu" hidden role="menu"></div>
-<div id="sort-panel" hidden role="dialog" aria-label="Trier la liste"></div>
-<dialog id="settings"></dialog>
-<dialog id="ask"></dialog>
-<section id="setup" hidden aria-label="Configuration de Monolith"></section>
-<div id="toasts" role="status" aria-live="polite"></div>
-<div id="dropzone" hidden><p>Dépose ici un .exe, un raccourci ou un dossier de jeu</p></div>
-<script src="themes.js"></script>
-<script src="sorting.js"></script>
-<script src="setup.js"></script>
-<script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:"
+    />
+    <title>Monolith</title>
+    <link rel="stylesheet" href="style.css" />
+    <style id="custom-css"></style>
+  </head>
+  <body>
+    <div id="backdrop" aria-hidden="true"></div>
+    <header id="titlebar">
+      <div class="brand">
+        <svg viewBox="0 0 44 86" aria-hidden="true">
+          <path d="M0 6 28 0v86L0 80z" fill="currentColor" />
+          <path d="M28 0l14 8v70l-14 8z" fill="var(--accent)" /></svg
+        ><span>Monolith</span>
+      </div>
+      <div class="searchbox">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="M16 16l4.500 4.500" /></svg
+        ><input
+          id="search"
+          type="search"
+          placeholder="Chercher un jeu ou un tag"
+          aria-label="Chercher un jeu"
+          title="Ctrl+F"
+          spellcheck="false"
+        />
+      </div>
+      <div class="actions">
+        <time id="clock" hidden></time>
+        <button id="btn-add" data-icon="plus" title="Ajouter"></button>
+        <button id="btn-scan" data-icon="refresh" title="Scanner"></button>
+        <button id="btn-settings" data-icon="sliders" title="Personnaliser"></button>
+      </div>
+      <div class="win">
+        <button data-win="min" aria-label="Réduire">
+          <svg viewBox="0 0 10 10"><path d="M0 5h10" /></svg>
+        </button>
+        <button data-win="max" aria-label="Agrandir">
+          <svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z" /></svg>
+        </button>
+        <button data-win="close" aria-label="Fermer">
+          <svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>
+        </button>
+      </div>
+    </header>
+    <div id="scanbar" hidden role="status"><span></span><button id="scan-cancel">Arrêter</button></div>
+    <div id="layout">
+      <section id="spot" aria-label="Jeu choisi"></section>
+      <nav id="sidebar" aria-label="Bibliothèque"></nav>
+      <main id="main" tabindex="-1"></main>
+      <div id="shade" hidden></div>
+      <aside id="detail" tabindex="-1" hidden aria-label="Fiche du jeu"></aside>
+    </div>
+    <div id="selection" hidden></div>
+    <div id="menu" hidden role="menu"></div>
+    <div id="sort-panel" hidden role="dialog" aria-label="Trier la liste"></div>
+    <dialog id="settings"></dialog>
+    <dialog id="ask"></dialog>
+    <section id="setup" hidden aria-label="Configuration de Monolith"></section>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <div id="dropzone" hidden><p>Dépose ici un .exe, un raccourci ou un dossier de jeu</p></div>
+    <script src="themes.js"></script>
+    <script src="sorting.js"></script>
+    <script src="setup.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>

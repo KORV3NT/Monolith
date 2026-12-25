@@ -8,13 +8,13 @@ Ouvre `dist/Monolith-win32-x64/Monolith.exe`. Le dossier entier est nécessaire 
 
 ## Développer
 
-| Commande | Effet |
-| --- | --- |
-| `npm install` | Installe Electron |
-| `npm start` | Lance l'application |
-| `npm test` | Lance les tests |
-| `npm run scan` | Affiche le résultat de la détection, sans interface |
-| `npm run build` | Refabrique l'exécutable dans `dist/` (ferme Monolith avant) |
+| Commande            | Effet                                                              |
+| ------------------- | ------------------------------------------------------------------ |
+| `npm install`       | Installe Electron                                                  |
+| `npm start`         | Lance l'application                                                |
+| `npm test`          | Lance les tests                                                    |
+| `npm run scan`      | Affiche le résultat de la détection, sans interface                |
+| `npm run build`     | Refabrique l'exécutable dans `dist/` (ferme Monolith avant)        |
 | `npm run installer` | Refabrique l'exécutable, puis l'installeur dans `dist/installeur/` |
 
 ## Partager
