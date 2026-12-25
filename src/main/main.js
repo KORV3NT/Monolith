@@ -184,12 +184,15 @@ const handlers = {
     const g = store.game(id);
     if (!g) return { error: 'Jeu introuvable.' };
     bases.set(id, store.data.stats[id]?.launcher?.seconds || 0);
-    try { await launcher.launch(g, mode); } catch (e) { return { error: e.message }; }
+    const own = store.data.edits[id] || {};
+    let used;
+    // Des options personnelles ne passent pas par un launcher : elles imposent le lancement direct.
+    try { used = await launcher.launch({ ...g, custom: !!(own.args || own.admin || own.exeOverride) }, mode); } catch (e) { return { error: e.message }; }
     (store.data.stats[id] ||= {}).last = Date.now();
     store.save(); pushState();
     const how = store.data.settings.onLaunch;
     if (how === 'minimize') win.minimize(); else if (how === 'tray') win.hide();
-    return {};
+    return { used };
   },
   stopTracking: (id) => launcher.sessions.get(id)?.stop(),
   saveSettings(patch) {

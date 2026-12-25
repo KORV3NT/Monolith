@@ -393,7 +393,8 @@ function renderDetail() {
         field('Tags, séparés par des virgules', h('input', text('tags', { value: (g.tags || []).join(', '), onchange: (e) => { const t = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); edit({ tags: t.length ? t : null }); } }))),
         field('Notes', h('textarea', text('notes')))),
       section('Lancement',
-        g.uri && field('Méthode', h('select', { 'data-key': 'd-mode', onchange: (e) => edit({ launchMode: e.target.value === 'launcher' ? 'launcher' : null }) }, h('option', { value: 'direct' }, 'Directement'), h('option', { value: 'launcher', selected: g.launchMode === 'launcher' }, `Avec ${SOURCES[g.source]}`))),
+        hasLauncher(g) && field('Méthode', h('select', { 'data-key': 'd-mode', onchange: (e) => edit({ launchMode: e.target.value || null }) }, [['', 'Automatique (recommandé)'], ['direct', 'Toujours directement'], ['launcher', `Toujours avec ${SOURCES[g.source]}`]].map(([v, n]) => h('option', { value: v, selected: (g.launchMode || '') === v }, n)))),
+        hasLauncher(g) && h('p.path', {}, `Automatique : passe discrètement par ${SOURCES[g.source]} si le jeu en a besoin pour te connecter.`),
         exes.length ? field('Exécutable', h('select', { 'data-key': 'd-exe', onchange: (e) => edit({ exeOverride: e.target.value === base.exe ? null : e.target.value }) }, exes.map((p) => h('option', { value: p, selected: p === exe }, short(p))))) : null,
         h('button', { onclick: async () => { const p = await api.pickExe(g.id); if (p) edit({ exeOverride: p }); } }, 'Choisir un autre fichier'),
         field('Arguments de lancement', h('input', text('args', { placeholder: '-windowed -novid', onchange: (e) => edit({ args: e.target.value.trim() === (base.args || '') ? null : e.target.value.trim() }) }))),
@@ -433,13 +434,15 @@ function clickCard(e, id) {
   clickTimer = setTimeout(open, 260);
 }
 let clickTimer;
+const hasLauncher = (g) => !!(g.uri || g.bnet);
 async function launch(id, mode) {
   clearTimeout(clickTimer);
   const g = byId(id);
   if (g.live) return toast(`${g.title} est déjà en cours.`);
   toast(`Lancement de ${g.title}`);
   const r = await api.launch(id, mode);
-  if (r?.error) toast(r.error, g.uri && mode !== 'launcher' ? { label: `Lancer avec ${SOURCES[g.source]}`, run: () => launch(id, 'launcher') } : null);
+  if (r?.used === 'launcher') toast(`${SOURCES[g.source]} ouvre le jeu avec ton compte.`);
+  if (r?.error) toast(r.error, hasLauncher(g) && mode !== 'launcher' ? { label: `Lancer avec ${SOURCES[g.source]}`, run: () => launch(id, 'launcher') } : null);
 }
 function moveTo(ids, folder) {
   api.edit(ids, { folder }); ui.selected.clear();
@@ -487,7 +490,7 @@ function moveMenu(e, ids) {
 function gameMenu(e, g) {
   const ids = ui.selected.has(g.id) ? [...ui.selected] : [g.id], edit = (p) => { api.edit(ids, p); ui.selected.clear(); };
   menu(e, [
-    ['Jouer', () => launch(g.id)], g.uri ? [`Lancer avec ${SOURCES[g.source]}`, () => launch(g.id, 'launcher')] : false, null,
+    ['Jouer', () => launch(g.id)], hasLauncher(g) ? [`Lancer avec ${SOURCES[g.source]}`, () => launch(g.id, 'launcher')] : false, null,
     g.review ? ['C’est un jeu : garder', () => edit({ confirmed: true })] : false,
     [g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', () => edit({ favorite: g.favorite ? null : true })],
     ['Déplacer vers un dossier…', () => moveMenu(e, ids)], ['Personnaliser ce jeu', () => openDetail(g.id)], null,

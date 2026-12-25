@@ -7,6 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { systemInfo } = require('./system-info');
 const { pickExe, norm } = require('./exe-picker');
+const battlenet = require('./battlenet');
 
 const exists = (p) => fsp.access(p).then(() => true, () => false);
 const readJson = async (p) => JSON.parse((await fsp.readFile(p, 'utf8')).replace(/^\uFEFF/, ''));
@@ -195,6 +196,14 @@ async function fromXbox(info) {
   return out;
 }
 
+function fromBattlenet(info) {
+  const client = info.uninstall.find((u) => u.name === 'Battle.net' && u.path);
+  return battlenet.installed().map(({ uid, dir }) => {
+    const reg = info.uninstall.find((u) => u.uninstall?.includes(`--uid=${uid} `));
+    return { id: idFor('battlenet', clean(dir)), source: 'battlenet', title: prettyTitle(reg?.name || path.basename(clean(dir))), root: dir, bnet: { uid, client: client ? path.join(clean(client.path), 'Battle.net.exe') : null } };
+  });
+}
+
 const PUBLISHERS = [
   [/^blizzard/i, 'battlenet'], [/^electronic arts/i, 'ea'], [/^rockstar games/i, 'rockstar'],
   [/^battlestate/i, 'autre'], [/^cfx\.re/i, 'autre'], [/^mojang/i, 'autre'],
@@ -324,7 +333,7 @@ async function scan(opts = {}, emit = () => {}) {
   const lists = [
     await safe('Riot', () => fromRiot(info)), await safe('Steam', () => fromSteam(info)), await safe('Epic', () => fromEpic(epic)),
     await safe('GOG', () => fromGog(info)), await safe('Ubisoft', () => fromUbisoft(info)), await safe('Xbox', () => fromXbox(info)),
-    await safe('Registre', () => fromRegistry(info)),
+    await safe('Battle.net', () => fromBattlenet(info)), await safe('Registre', () => fromRegistry(info)),
   ];
   const games = [];
   const rootsSeen = new Set(), ids = new Set();

@@ -3,6 +3,7 @@
 const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { launchBattlenet } = require('./battlenet');
 
 const TICK = 1000;
 const LIST_EVERY = 3000; // liste complète des processus : plus coûteuse, donc plus rare
@@ -34,21 +35,65 @@ function alive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'ESRCH' ? false : null; }
 }
 
+async function fileHas(file, needle) {
+  let tail = '';
+  try {
+    for await (const chunk of fs.createReadStream(file, { encoding: 'latin1', highWaterMark: 1 << 20 })) {
+      if ((tail + chunk).includes(needle)) return true;
+      tail = chunk.slice(-needle.length);
+    }
+  } catch { /* fichier absent ou protégé */ }
+  return false;
+}
+
+// Un jeu Steam lancé en direct ne retrouve ta session que s'il est prévu pour : soit il se relance
+// lui-même par Steam, soit il porte son numéro Steam à côté de son exécutable et Steam est déjà ouvert.
+async function steamReconnects(exe, steamOpen) {
+  const dir = path.dirname(exe);
+  if (steamOpen && fs.existsSync(path.join(dir, 'steam_appid.txt'))) return true;
+  // Unreal embarque toujours cette fonction sans forcément l'appeler : sa présence n'y prouve rien.
+  if (/[\\/]binaries[\\/]win/i.test(exe)) return false;
+  const unity = path.join(dir, `${path.basename(exe, path.extname(exe))}_Data`, 'Managed', 'Assembly-CSharp.dll');
+  return (await fileHas(exe, 'RestartAppIfNecessary')) || (await fileHas(unity, 'RestartAppIfNecessary'));
+}
+
+// Mode « Automatique » : direct dès que possible, par le launcher quand c'est lui qui transmet la connexion.
+async function chooseMode(game, steamOpen) {
+  if (game.launchMode === 'direct' || game.launchMode === 'launcher') return game.launchMode;
+  if (!(game.uri || game.bnet) || game.custom) return 'direct';
+  if (game.source === 'steam') return game.exe && (await steamReconnects(game.exe, steamOpen)) ? 'direct' : 'launcher';
+  // Ubisoft Connect est ouvert par le jeu lui-même.
+  return game.source === 'ubisoft' ? 'direct' : 'launcher';
+}
+
 class Launcher {
-  constructor({ openExternal, onEvent }) {
+  constructor({ openExternal, onEvent, bnetOptions = {} }) {
+    this.bnetOptions = bnetOptions;
     this.openExternal = openExternal;
     this.onEvent = onEvent;
     this.sessions = new Map();
   }
 
-  // mode : 'direct' (exécutable) ou 'launcher' (Steam, Epic…)
-  async launch(game, mode = game.launchMode || 'direct') {
+  // mode : 'direct' (exécutable), 'launcher' (Steam, Epic…) ou rien pour le choix automatique. Renvoie le mode utilisé.
+  async launch(game, asked) {
     if (this.sessions.has(game.id)) throw new Error('Ce jeu est déjà en cours.');
-    const before = new Set(((await processes()) || []).map((p) => p.pid));
+    const list = (await processes()) || [];
+    const open = (name) => list.some((p) => p.name === name);
+    const before = new Set(list.map((p) => p.pid));
+    const mode = asked || (await chooseMode(game, open('steam')));
+    if (mode === 'launcher' && game.bnet) {
+      const s = { isOver: () => !this.sessions.has(game.id) || !!this.sessions.get(game.id).start };
+      const first = launchBattlenet(game.bnet, { running: open('battle.net'), isOver: s.isOver, ...this.bnetOptions });
+      this.track(game, mode, before);
+      first.catch(() => this.sessions.get(game.id)?.stop());
+      if (!fs.existsSync(game.bnet.client || '')) await first;
+      return mode;
+    }
     if (mode === 'launcher' && game.uri) await this.openExternal(game.uri);
     else if (game.aumid && !game.exeOverride) this.detach('explorer.exe', [`shell:AppsFolder\\${game.aumid}`]);
     else await this.direct(game);
     this.track(game, mode, before);
+    return mode;
   }
 
   detach(file, args, options = {}) {
@@ -95,7 +140,8 @@ class Launcher {
     const s = { id: game.id, asked: Date.now(), start: null, realStart: null, lastSeen: null, real: false, pids: [], listedAt: 0 };
     this.sessions.set(game.id, s);
     this.onEvent({ type: 'started', id: game.id });
-    const canFallback = mode === 'direct' && !!game.uri;
+    const canFallback = mode === 'direct' && !!(game.uri || game.bnet);
+    const patience = game.bnet && mode === 'launcher' ? START_TIMEOUT + 60000 : START_TIMEOUT; // Battle.net peut devoir s'ouvrir d'abord
     const finish = (seconds, failed) => {
       clearInterval(s.timer);
       this.sessions.delete(game.id);
@@ -119,9 +165,9 @@ class Launcher {
       if (real.length && !s.real) { s.real = true; s.realStart = now; }
       s.pids = (s.real ? real : mine).map((p) => p.pid);
       if (s.pids.length) { s.start ??= s.asked; s.lastSeen = Date.now(); return; }
-      if (!s.start) { if (now - s.asked > START_TIMEOUT) finish(0, true); return; }
+      if (!s.start) { if (now - s.asked > patience) finish(0, true); return; }
       // Seul un relais est passé : le jeu peut encore mettre du temps à arriver.
-      if (!s.real && hasReal && now - s.asked < START_TIMEOUT) return;
+      if (!s.real && hasReal && now - s.asked < patience) return;
       // Un jeu qui a vraiment tourné s'arrête tout de suite ; un démarrage très bref peut cacher un second processus.
       const grace = s.real && s.lastSeen - s.realStart > QUICK_EXIT ? 1500 : 8000;
       if (now - s.lastSeen >= grace) { const ms = s.lastSeen - s.start; finish(Math.round(ms / 1000), ms < QUICK_EXIT); }
@@ -132,4 +178,4 @@ class Launcher {
   stopAll() { for (const s of [...this.sessions.values()]) s.stop(); }
 }
 
-module.exports = { Launcher, splitArgs };
+module.exports = { Launcher, splitArgs, chooseMode, steamReconnects };
