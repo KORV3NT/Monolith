@@ -92,4 +92,21 @@ async function findArt(fetch, game, dir, { coverOnly = false } = {}) {
   return art;
 }
 
-module.exports = { findArt, releaseOf };
+// Date de sortie, genres et note. Renvoie {} si le jeu est inconnu, et échoue si le service ne répond pas.
+async function findMeta(fetch, game) {
+  const ask = async (url) => {
+    const r = await fetch(`${GAMESDB}${url}`, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok && r.status !== 404) throw new Error(`GamesDB ${r.status}`);
+    return r.ok ? r.json() : null;
+  };
+  const release = releaseOf(game, game.appid);
+  let found = release ? (await ask(`/platforms/${release[0]}/external_releases/${encodeURIComponent(release[1])}`))?.game : null;
+  if (!found?.first_release_date && !found?.genres?.length) {
+    const title = ALIASES[norm(game.title)] || game.title;
+    const items = (await ask(`/games?title=${encodeURIComponent(title)}`))?.items || [];
+    found = items.find((i) => i.type === 'game' && Object.values(i.title || {}).some((t) => norm(t) === norm(title))) || found;
+  }
+  return found ? { released: Date.parse(found.first_release_date) || null, genres: (found.genres || []).map((x) => x.name?.['*'] || x.name?.['en-US']).filter(Boolean), rating: found.aggregated_rating || null } : {};
+}
+
+module.exports = { findArt, findMeta, releaseOf };

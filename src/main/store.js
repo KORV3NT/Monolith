@@ -9,11 +9,11 @@ const DEFAULT_SETTINGS = {
   view: 'grid', ratio: 'portrait', cardWidth: 170, gap: 18, radius: 14, showTitles: true, showSource: true, hover: 'lift',
   sidebar: 'left', showHero: true, showClock: false, foldersFirst: true,
   background: null, bgBlur: 0, bgDim: 0, gameBackdrop: true, animations: true, customCss: '',
-  sort: 'title', sortDir: 1,
+  sort: 'title', sortDir: 1, sorts: {},
   onLaunch: 'minimize', restoreAfter: true, closeToTray: false, autostart: false, startFullscreen: false, shortcut: '',
   onlineArt: true, scanOnStart: true, ownedGames: true, show: 'installed', removable: false, scanPaths: [], excluded: [],
 };
-const EMPTY = { version: 1, settings: {}, games: [], manual: [], edits: {}, folders: [], stats: {}, epicSessions: {}, rockstarSessions: {}, owned: [], ownedInfo: {}, steamKey: null, steamDir: null, lastScan: null };
+const EMPTY = { version: 1, settings: {}, games: [], manual: [], edits: {}, folders: [], stats: {}, epicSessions: {}, rockstarSessions: {}, owned: [], ownedInfo: {}, meta: {}, sizes: {}, steamKey: null, steamDir: null, lastScan: null };
 
 class Store {
   constructor(dir) {
@@ -38,7 +38,7 @@ class Store {
     return {
       ...structuredClone(EMPTY), lastScan: d.lastScan || null,
       settings: { ...structuredClone(DEFAULT_SETTINGS), ...obj(d.settings) },
-      games: arr(d.games), manual: arr(d.manual), owned: arr(d.owned), ownedInfo: obj(d.ownedInfo), steamKey: typeof d.steamKey === 'string' ? d.steamKey : null, folders: arr(d.folders), edits: obj(d.edits), stats: obj(d.stats), epicSessions: obj(d.epicSessions), rockstarSessions: obj(d.rockstarSessions), steamDir: d.steamDir || null,
+      games: arr(d.games), manual: arr(d.manual), owned: arr(d.owned), ownedInfo: obj(d.ownedInfo), meta: obj(d.meta), sizes: obj(d.sizes), steamKey: typeof d.steamKey === 'string' ? d.steamKey : null, folders: arr(d.folders), edits: obj(d.edits), stats: obj(d.stats), epicSessions: obj(d.epicSessions), rockstarSessions: obj(d.rockstarSessions), steamDir: d.steamDir || null,
     };
   }
 

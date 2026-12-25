@@ -39,7 +39,8 @@ let cache = null;
 function games() {
   return (cache ??= [...S.games, ...S.manual, ...S.owned.map((g) => ({ ...g, missing: true }))].map((g) => {
     const e = S.edits[g.id] || {}, st = S.stats[g.id] || {};
-    return { ...g, ...e, ...playtime(g, e, st), live: S.running.includes(g.id), review: g.confidence === 'low' && !e.confirmed && !e.hidden };
+    const m = S.meta[g.id] || {};
+    return { ...g, released: m.released, genres: m.genres, rating: m.rating, size: g.missing ? null : S.sizes[g.id]?.bytes, ...e, ...playtime(g, e, st), live: S.running.includes(g.id), review: g.confidence === 'low' && !e.confirmed && !e.hidden };
   }));
 }
 const TRACKED = ['steam', 'gog']; // lanceurs dont le total est fiable
@@ -71,27 +72,22 @@ const VIEWS = {
   review: ['À vérifier', (g) => g.review],
   hidden: ['Masqués', (g) => g.hidden],
 };
-// Sens du tri, en toutes lettres : [ordre normal, ordre inversé]
-const ORDERS = { title: ['De A à Z', 'De Z à A'], source: ['De A à Z', 'De Z à A'], last: ['Plus récents d’abord', 'Plus anciens d’abord'], added: ['Plus récents d’abord', 'Plus anciens d’abord'], time: ['Plus joués d’abord', 'Moins joués d’abord'] };
-const SORTS = {
-  title: ['Titre', (a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true })],
-  last: ['Dernière partie', (a, b) => b.last - a.last],
-  time: ['Temps de jeu', (a, b) => b.seconds - a.seconds],
-  added: ['Date d’ajout', (a, b) => (b.addedAt || 0) - (a.addedAt || 0)],
-  source: ['Provenance', (a, b) => (SOURCES[a.source] || '').localeCompare(SOURCES[b.source] || '')],
-};
+// Réglage du tri. Il est commun à toutes les vues, sauf celles qui ont leur propre logique.
+const OWN_SORT = { recent: { by: 'last' }, most: { by: 'time' }, resume: { by: 'time' } };
+const sortView = () => (!ui.q && OWN_SORT[ui.nav] ? ui.nav : 'default');
+const baseSort = (v) => ({ by: S.settings.sort, dir: S.settings.sortDir, group: 'none', favFirst: false, ...(OWN_SORT[v] && { ...OWN_SORT[v], dir: 1 }) });
+const sorting = () => ({ ...baseSort(sortView()), ...S.settings.sorts[sortView()] });
+const setSorting = (patch) => { setSetting('sorts', { ...S.settings.sorts, [sortView()]: { ...sorting(), ...patch } }, false); renderNow(); };
 
 function currentGames() {
   const [kind, arg] = ui.nav.split(':');
   const q = plain(ui.q).split(/\s+/).filter(Boolean);
   let list;
-  if (q.length) list = games().filter((g) => !g.hidden && shown(g) && q.every((w) => plain(`${g.title} ${(g.tags || []).join(' ')} ${SOURCES[g.source]}`).includes(w)));
+  if (q.length) list = games().filter((g) => !g.hidden && shown(g) && q.every((w) => plain(`${g.title} ${(g.tags || []).join(' ')} ${(g.genres || []).map(genreName).join(' ')} ${SOURCES[g.source]}`).includes(w)));
   else if (kind === 'folder') list = games().filter((g) => visible(g) && g.folder === arg);
   else if (kind === 'source') list = games().filter((g) => visible(g) && g.source === arg);
   else list = games().filter(VIEWS[ui.nav][1]);
-  const key = (!q.length && { recent: 'last', most: 'time' }[ui.nav]) || S.settings.sort;
-  const cmp = (SORTS[key] || SORTS.title)[1];
-  return list.sort((a, b) => cmp(a, b) * (key === S.settings.sort ? S.settings.sortDir : 1) || SORTS.title[1](a, b));
+  return sortGames(list, sorting());
 }
 
 // ---------- Mise en forme ----------
@@ -287,8 +283,9 @@ function renderSidebar() {
 
 // Dans une liste mélangée, on précise ce qui n'est pas installé.
 const origin = (g) => (g.missing && showing() === 'all' ? `${SOURCES[g.source]}, non installé` : SOURCES[g.source]);
+function sortHint(g) { const s = SORTS[sorting().by]; return s?.hint && s.value(g) !== null ? s.hint(g) : null; }
 function card(g) {
-  const s = S.settings;
+  const s = S.settings, hint = sortHint(g);
   return h('div.card', {
     tabindex: 0, role: 'button', 'aria-label': g.title, 'data-id': g.id, 'data-key': `card-${g.id}`, draggable: true, title: g.title,
     class: `${ui.selected.has(g.id) ? 'selected' : ''} ${ui.detail === g.id ? 'current' : ''} ${g.missing ? 'missing' : ''}`,
@@ -297,9 +294,9 @@ function card(g) {
   },
   h('div.art', {}, picture(g), g.favorite && h('span.fav', { title: 'Favori' }, icon('heart')), g.live && h('span.live', {}, 'En cours'),
     s.view === 'grid' && h('button.play', { tabindex: -1, 'aria-label': g.missing ? `Installer ${g.title}` : `Jouer à ${g.title}`, onclick: (e) => { e.stopPropagation(); launch(g.id); }, ondblclick: (e) => e.stopPropagation() }, icon(g.missing ? 'download' : 'play'))),
-  s.view === 'list' ? [h('div.name', {}, g.title), h('div.sub', {}, origin(g)), h('div.sub', {}, g.seconds ? duration(g.seconds) : lastOf(g)),
+  s.view === 'list' ? [h('div.name', {}, g.title), h('div.sub', {}, origin(g)), h('div.sub', {}, hint || (g.seconds ? duration(g.seconds) : lastOf(g))),
     h('button.primary.play', { tabindex: -1, onclick: (e) => { e.stopPropagation(); launch(g.id); }, ondblclick: (e) => e.stopPropagation() }, g.missing ? 'Installer' : 'Jouer')]
-    : [s.showTitles && h('div.name', {}, g.title), (s.showSource || (g.missing && showing() === 'all')) && h('div.sub', {}, origin(g))]);
+    : [s.showTitles && h('div.name', {}, g.title), (hint || s.showSource || (g.missing && showing() === 'all')) && h('div.sub', {}, [hint, (s.showSource || (g.missing && showing() === 'all')) && origin(g)].filter(Boolean).join(' · '))]);
 }
 
 function folderTile(f) {
@@ -334,13 +331,12 @@ function emptyState(others = 0) {
 }
 
 function renderMain() {
-  const s = S.settings, list = currentGames(), every = withAll(currentGames), missing = every.filter((g) => g.missing).length;
+  const s = S.settings, order = sorting(), groups = groupGames(currentGames(), order.group), list = groups.flatMap((x) => x.games), every = withAll(currentGames), missing = every.filter((g) => g.missing).length;
   const filterable = S.owned.length && !['review', 'hidden'].includes(ui.nav), others = filterable ? every.length - list.length : 0;
   ui.order = list.map((g) => g.id);
   const folderId = ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null;
   const folders = ui.q ? [] : folderId ? subfolders(folderId) : ui.nav === 'library' && s.foldersFirst ? subfolders(null) : [];
   const last = s.showHero && !isCinema() && !ui.q && ui.nav === 'library' && games().filter((g) => visible(g) && !g.missing && g.last).sort((a, b) => b.last - a.last)[0];
-  const save = (k) => (e) => setSetting(k, e.target.value);
   $('#main').replaceChildren(...[
     last && h('section.hero', hasHero(last) || last.art?.header ? {} : { vars: slabVars(last), 'data-slab': last.id }, (hasHero(last) || last.art?.header) && picture(last, true),
       h('div', {}, !(last.art?.titled && !last.hero) && h('h1', {}, last.title), h('p', {}, `${ago(last.last)}${last.seconds ? `, ${duration(last.seconds)} de jeu` : ''}`), h('button.primary.big', { 'data-key': 'hero-play', onclick: () => launch(last.id) }, icon('play'), last.live ? 'En cours' : 'Reprendre'))),
@@ -349,12 +345,12 @@ function renderMain() {
       h('div.tools', {},
       ui.nav === 'review' && list.length ? h('button', { onclick: () => api.edit(list.map((g) => g.id), { confirmed: true }) }, 'Tout garder') : null,
       folderId || ui.nav === 'library' ? h('button', { 'data-key': 'new-folder', onclick: () => newFolder(folderId) }, icon('folder'), folderId ? 'Nouveau sous-dossier' : 'Nouveau dossier') : null,
-      h('label.sort', {}, h('span', {}, 'Trier par'), h('select', { 'data-key': 'sort', onchange: save('sort') }, Object.entries(SORTS).map(([k, [n]]) => h('option', { value: k, selected: s.sort === k }, n)))),
-      h('button', { 'data-key': 'dir', title: 'Cliquer pour inverser l’ordre', onclick: () => setSetting('sortDir', -s.sortDir) }, icon('order'), (ORDERS[s.sort] || ORDERS.title)[s.sortDir > 0 ? 0 : 1]),
+      h('button.sort', { 'data-key': 'sort', 'aria-haspopup': 'dialog', 'aria-expanded': String(!$('#sort-panel').hidden), onclick: toggleSortPanel }, h('span', {}, 'Trier par ', h('b', {}, SORTS[order.by].name), order.group !== 'none' && [', regroupé par ', h('b', {}, GROUPS[order.group].name.toLowerCase())]), icon('down')),
+      h('button', { 'data-key': 'dir', title: 'Cliquer pour inverser l’ordre', onclick: () => setSorting({ dir: -order.dir }) }, icon('order'), SORTS[order.by].orders[order.dir > 0 ? 0 : 1]),
       h('div.seg', { role: 'group', 'aria-label': 'Affichage' }, [['grid', 'Grille'], ['list', 'Liste']].map(([v, n]) => h('button', { 'data-key': `view-${v}`, 'aria-pressed': String(s.view === v), onclick: () => setSetting('view', v) }, icon(v), n))))),
     ui.nav === 'review' && list.length ? h('p.empty-hint', { vars: { 'padding': '0 0 16px' } }, 'Ces programmes ressemblent à des jeux sans certitude. Clic droit pour les garder ou les masquer.') : null,
     folders.length && h('div.grid', {}, folders.map(folderTile)),
-    list.length ? h('div.grid', { class: `${s.view === 'list' ? 'list' : ''} ${showing() === 'all' ? 'mixed' : ''}` }, list.map(card)) : !folders.length && emptyState(others),
+    ...(list.length ? groups.flatMap((x) => [x.name && h('h2.group', {}, x.name, h('small', {}, String(x.games.length))), h('div.grid', { class: `${s.view === 'list' ? 'list' : ''} ${showing() === 'all' ? 'mixed' : ''}` }, x.games.map(card))]) : [!folders.length && emptyState(others)]),
     ui.q && list.length && others ? h('button.more', { onclick: () => setSetting('show', 'all') }, `Voir aussi ${others} résultat${others > 1 ? 's' : ''} ${s.show === 'missing' ? 'parmi tes jeux installés' : 'parmi tes jeux non installés'}`) : null,
   ].filter(Boolean));
 }
@@ -394,13 +390,13 @@ function renderDetail() {
   box.replaceChildren(
     h('div.top', {}, picture(g, true), iconButton('close', 'Fermer la fiche', closeSheet)),
     h('div.body', {},
-      h('div', {}, h('h1', {}, g.title), h('p.meta', {}, [SOURCES[g.source], ...(g.tags || [])].join(', '))),
+      h('div', {}, h('h1', {}, g.title), h('p.meta', {}, [SOURCES[g.source], g.released && new Date(g.released).getFullYear(), ...(g.genres || []).slice(0, 3).map(genreName), ...(g.tags || [])].filter(Boolean).join(', '))),
       g.review && h('div.row', {}, h('button', { onclick: () => edit({ confirmed: true }) }, 'C’est un jeu'), h('button', { onclick: () => edit({ hidden: true }) }, 'Ce n’est pas un jeu')),
       h('div.row', {}, g.live ? h('button.primary.big', { 'data-key': 'd-stop', title: 'Arrête le compteur sans fermer le jeu', onclick: () => api.stopTracking(g.id) }, 'En cours : arrêter le compteur') : h('button.primary.big', { 'data-key': 'd-play', onclick: () => launch(g.id) }, icon(g.missing ? 'download' : 'play'), g.missing ? 'Installer' : 'Jouer'),
         iconButton('heart', g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', () => edit({ favorite: g.favorite ? null : true }), { cls: '.big', 'data-key': 'd-fav', 'aria-pressed': String(!!g.favorite) })),
       g.missing && h('p.note', {}, `Pas installé. ${SOURCES[g.source]} s’occupe de l’installation, puis le jeu rejoint tes jeux installés au scan suivant.`),
       g.note && h('p.note', {}, g.note),
-      h('dl', {}, h('div', {}, h('dt', {}, 'Temps de jeu'), h('dd', {}, timeOf(g)), !TRACKED.includes(g.source) && h('button.fix', { 'data-key': 'd-time', onclick: () => fixTime(g) }, g.extraHours ? 'Modifier' : 'Corriger')), h('div', {}, h('dt', {}, 'Dernière partie'), h('dd', {}, lastOf(g)))),
+      h('dl', {}, h('div', {}, h('dt', {}, 'Temps de jeu'), h('dd', {}, timeOf(g)), !TRACKED.includes(g.source) && h('button.fix', { 'data-key': 'd-time', onclick: () => fixTime(g) }, g.extraHours ? 'Modifier' : 'Corriger')), h('div', {}, h('dt', {}, 'Dernière partie'), h('dd', {}, lastOf(g))), g.size ? h('div', {}, h('dt', {}, 'Taille sur le disque'), h('dd', {}, fileSize(g.size))) : null || '', g.rating ? h('div', {}, h('dt', {}, 'Note de la presse'), h('dd', {}, `${Math.round(g.rating)}/100`)) : null || ''),
       !(hasCover(g) && hasHero(g)) && h('div.colorpick', {}, h('span', {}, hasCover(g) ? 'Couleur de fond, sans bannière' : 'Couleur, sans jaquette'),
         h('div', {}, GAME_COLORS.map((c) => h('button', { 'data-key': `d-c${c}`, 'aria-label': `Couleur ${c}`, 'aria-pressed': String(g.color === c), vars: { '--c': c }, onclick: () => { previewColor(g.id, c); edit({ color: c }); } })),
           h('label', { title: 'Choisir n’importe quelle couleur' }, icon('plus'), h('input', { type: 'color', 'data-key': 'd-color', 'aria-label': 'Couleur personnalisée', value: g.color || '#5b6cff', oninput: (e) => previewColor(g.id, e.target.value), onchange: (e) => edit({ color: e.target.value }) })),
@@ -493,6 +489,34 @@ function addMenu(e) {
   e.stopPropagation?.();
   menu(e, [['Un fichier (.exe, raccourci, .bat)', () => addGames('file')], ['Un dossier de jeu', () => addGames('folder')], null, ['Un dossier de rangement', () => newFolder(ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null)]]);
 }
+
+// ---------- Panneau de tri ----------
+
+function drawSortPanel() {
+  const o = sorting(), s = SORTS[o.by], box = $('#sort-panel');
+  const chips = (list, current, set, key) => h('div.chips', {}, Object.entries(list).map(([k, x]) => h('button', { 'data-key': `${key}-${k}`, 'aria-pressed': String(k === current), onclick: () => set(k) }, x.name)));
+  const change = (patch) => { setSorting(patch); keepFocus(box, drawSortPanel); };
+  box.replaceChildren(
+    h('h3', {}, 'Trier par'), chips(SORTS, o.by, (by) => change({ by, dir: 1 }), 'by'),
+    h('h3', {}, 'Ordre'), h('div.seg', { role: 'group', 'aria-label': 'Ordre' }, s.orders.map((n, i) => h('button', { 'data-key': `dir-${i}`, 'aria-pressed': String((o.dir > 0 ? 0 : 1) === i), onclick: () => change({ dir: i ? -1 : 1 }) }, n))),
+    h('h3', {}, 'Regrouper par'), chips(GROUPS, o.group, (group) => change({ group }), 'group'),
+    h('label.setting', {}, h('span', {}, 'Favoris en premier'), h('input', { type: 'checkbox', 'data-key': 'fav-first', checked: o.favFirst, onchange: (e) => change({ favFirst: e.target.checked }) })),
+    OWN_SORT[ui.nav] && !ui.q ? h('p.path', {}, 'Ce tri ne concerne que cette vue.') : null || '');
+}
+function closeSortPanel() { const box = $('#sort-panel'); if (box.hidden) return false; box.hidden = true; $('[data-key="sort"]')?.setAttribute('aria-expanded', 'false'); return true; }
+function toggleSortPanel(e) {
+  e.stopPropagation();
+  $('#menu').hidden = true;
+  if (closeSortPanel()) return;
+  const box = $('#sort-panel'), b = e.currentTarget.getBoundingClientRect();
+  drawSortPanel(); box.hidden = false; e.currentTarget.setAttribute('aria-expanded', 'true');
+  box.style.left = `${Math.max(8, Math.min(b.left, innerWidth - box.offsetWidth - 8))}px`;
+  // Sous le bouton si la place suffit, sinon remonté pour rester entier à l'écran.
+  box.style.top = `${Math.max(8, Math.min(b.bottom + 8, innerHeight - box.offsetHeight - 8))}px`;
+  $('[aria-pressed=true]', box)?.focus({ focusVisible: false });
+}
+$('#sort-panel').addEventListener('click', (e) => e.stopPropagation());
+$('#main').addEventListener('wheel', closeSortPanel, { passive: true });
 
 // ---------- Menus et boîtes ----------
 
@@ -637,7 +661,7 @@ const TABS = {
   }],
   scan: ['Scan', () => [
     h('p.path', {}, S.lastScan ? `Dernier scan : ${new Date(S.lastScan).toLocaleString('fr-FR')}` : 'Aucun scan pour l’instant.'),
-    toggle('scanOnStart', 'Scanner au démarrage'), toggle('removable', 'Inclure les clés et disques amovibles'), toggle('onlineArt', 'Chercher les jaquettes en ligne', 'Envoie le titre des jeux sans image à Steam, Epic ou GOG.'),
+    toggle('scanOnStart', 'Scanner au démarrage'), toggle('removable', 'Inclure les clés et disques amovibles'), toggle('onlineArt', 'Chercher les images et les infos en ligne', 'Envoie le nom ou l’identifiant de tes jeux à Steam, Epic et GOG, pour les images, le genre, la date de sortie et la note.'),
     h('button', { onclick: () => { api.fetchArt(); toast('Recherche des jaquettes manquantes.'); } }, 'Relancer la recherche de jaquettes'),
     pathList('scanPaths', 'Dossiers à scanner', 'Vide : tous les disques.'), pathList('excluded', 'Dossiers à ignorer', 'Leur contenu n’apparaît jamais.')]],
   advanced: ['Avancé', () => [
@@ -677,6 +701,7 @@ function moveFocus(dx, dy) {
   rows.sort((p, q) => dy * (p.r.top - q.r.top) || Math.abs(p.r.left + p.r.width / 2 - cx) - Math.abs(q.r.left + q.r.width / 2 - cx))[0]?.c.focus();
 }
 function back() {
+  if (closeSortPanel()) return;
   if (!$('#menu').hidden) $('#menu').hidden = true;
   else if ($('dialog[open]')) $('dialog[open]').close();
   else if (ui.selected.size) { ui.selected.clear(); renderNow(); } else if (ui.sheet) closeSheet();
@@ -759,7 +784,7 @@ $('#btn-settings').addEventListener('click', () => { drawSettings(); $('#setting
 $('#settings').addEventListener('click', (e) => { if (e.target.id === 'settings' && e.offsetX < 0) e.target.close(); });
 $('#scan-cancel').addEventListener('click', () => api.cancelScan());
 for (const b of $$('[data-win]')) b.addEventListener('click', () => api.window(b.dataset.win));
-addEventListener('click', () => { $('#menu').hidden = true; });
+addEventListener('click', () => { $('#menu').hidden = true; closeSortPanel(); });
 const tick = () => { $('#clock').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
 tick(); setInterval(tick, 5000);
 api.state().then((s) => { S = s; applySettings(); renderNow(); });

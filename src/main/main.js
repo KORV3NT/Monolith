@@ -6,7 +6,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { Store } = require('./store');
 const { Launcher } = require('./launcher');
-const { findArt } = require('./art');
+const { findArt, findMeta } = require('./art');
 const { readHistory, applyLauncher } = require('./history');
 const { prettyTitle, idFor } = require('./scanner');
 const { pickExe, norm } = require('./exe-picker');
@@ -15,6 +15,7 @@ const { epicOwned, gogOwned, steamOwned, validKey } = require('./library');
 // Dossier de données séparé pour les essais.
 if (process.env.MONOLITH_DATA) app.setPath('userData', process.env.MONOLITH_DATA);
 
+let metaBusy = false, sizeWorker = null;
 let win, store, launcher, tray, scanWorker, artBusy = false, quitting = false;
 const ICON = path.join(__dirname, '..', 'ui', 'icon.png');
 const send = (e) => { if (win && !win.isDestroyed()) win.webContents.send('event', e); };
@@ -137,7 +138,8 @@ function startScan() {
       }
       importHistory(true);
       store.save();
-      refreshOwned().catch(() => {}).then(() => fetchMissingArt());
+      measureSizes();
+      refreshOwned().catch(() => {}).then(() => { fetchMissingArt(); fetchMeta(); });
       finish({ type: 'scan-done', total: games.length, added: added.length, first: old.size === 0, ms: m.result.ms, errors: m.result.errors, cancelled });
     } else if (m.type === 'error') finish({ type: 'scan-error', message: m.message });
     else send(m);
@@ -146,6 +148,7 @@ function startScan() {
   send({ type: 'scan-start' });
 }
 
+const DAY = 864e5;
 const ART_VERSION = 3; // à augmenter pour relancer la recherche d'images de tous les jeux
 
 function mergeArt(previous = {}, fresh = {}) {
@@ -180,6 +183,39 @@ async function artOf(g, options) {
   send({ type: 'art', id: g.id, art: live.art });
 }
 
+// ---------- Informations servant au tri ----------
+
+async function fetchMeta() {
+  if (metaBusy || !store.data.settings.onlineArt) return;
+  metaBusy = true;
+  try {
+    const { meta } = store.data, month = 30 * DAY;
+    const todo = [...store.data.games, ...store.data.manual, ...store.data.owned].filter((g) => g.kind !== 'tool' && (!meta[g.id] || (!meta[g.id].released && Date.now() - meta[g.id].at > month)));
+    let done = 0, failures = 0;
+    await Promise.all(Array.from({ length: 5 }, async () => {
+      while (todo.length && failures < 5) {
+        const g = todo.shift();
+        try { store.data.meta[g.id] = { ...(await findMeta(webFetch, { ...g, title: store.data.edits[g.id]?.title || g.title })), at: Date.now() }; } catch { failures++; continue; }
+        if (++done % 50 === 0) pushState();
+      }
+    }));
+    if (done) { store.save(); pushState(); }
+  } finally { metaBusy = false; }
+}
+
+// Steam connaît déjà la taille de ses jeux ; les autres sont mesurés une fois par semaine.
+function measureSizes() {
+  const { games, manual, sizes } = store.data, now = Date.now();
+  for (const g of games) if (g.bytes) sizes[g.id] = { bytes: g.bytes, at: now };
+  if (sizeWorker) return;
+  const todo = [...games, ...manual].filter((g) => !g.bytes && g.root && path.dirname(g.root) !== g.root && !(sizes[g.id] && now - sizes[g.id].at < 7 * DAY)).map(({ id, root }) => ({ id, root }));
+  if (!todo.length) return;
+  sizeWorker = new Worker(path.join(__dirname, 'sizes.js'), { workerData: { monolithSizes: todo } });
+  sizeWorker.on('message', ({ id, bytes }) => { store.data.sizes[id] = { bytes, at: Date.now() }; });
+  sizeWorker.on('error', () => {});
+  sizeWorker.on('exit', () => { sizeWorker = null; store.save(); pushState(); });
+}
+
 // ---------- Ajout manuel ----------
 
 async function addPath(p) {
@@ -210,7 +246,7 @@ async function addPaths(paths, folder = null) {
   const ids = [];
   for (const p of paths) { const id = await addPath(p).catch(() => null); if (id) ids.push(id); }
   if (folder) store.edit(ids, { folder });
-  store.save(); pushState(); fetchMissingArt();
+  store.save(); pushState(); fetchMissingArt(); fetchMeta(); measureSizes();
   return { ids, rejected: paths.length - ids.length };
 }
 
@@ -241,7 +277,7 @@ const handlers = {
   saveSettings(patch) {
     Object.assign(store.data.settings, patch); store.save();
     const system = ['autostart', 'shortcut'].some((k) => k in patch);
-    if (patch.onlineArt) fetchMissingArt();
+    if (patch.onlineArt) { fetchMissingArt(); fetchMeta(); }
     if ('ownedGames' in patch) refreshOwned().catch(() => {}).then(() => fetchMissingArt());
     return system ? applySystemSettings() : true;
   },
@@ -305,7 +341,7 @@ const handlers = {
     let games;
     try { games = await steamOwned(webFetch, { key, steamDir: store.data.steamDir, api: STEAM_API }); } catch (e) { return { error: e.message }; }
     store.data.steamKey = safeStorage.encryptString(key).toString('base64');
-    await refreshOwned(games); fetchMissingArt();
+    await refreshOwned(games); fetchMissingArt(); fetchMeta();
     return { total: games.length };
   },
   async removeSteamKey() { store.data.steamKey = null; store.data.owned = store.data.owned.filter((g) => g.source !== 'steam'); await refreshOwned(); store.flush(); if (fs.existsSync(`${store.file}.bak`)) store.flush(); },

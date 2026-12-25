@@ -79,7 +79,7 @@ async function fromSteam(info) {
       if (!title || /^appid_\d+$/.test(title)) title = names.get(`Steam App ${appid}`) || get('installdir');
       out.push({
         id: `steam-${appid}`, source: 'steam', appid, title: prettyTitle(title).replace(/:\s*$/, ''), root,
-        uri: `steam://rungameid/${appid}`, kind: STEAM_TOOLS.has(appid) ? 'tool' : 'game', art: await steamArt(steam, appid),
+        uri: `steam://rungameid/${appid}`, kind: STEAM_TOOLS.has(appid) ? 'tool' : 'game', art: await steamArt(steam, appid), bytes: Number(get('SizeOnDisk')) || null,
       });
     }
   }
