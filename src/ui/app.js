@@ -1,0 +1,570 @@
+'use strict';
+const api = window.monolith;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+// Les textes passent toujours par des nœuds texte : un nom de jeu ne peut pas injecter de HTML.
+function h(tag, props = {}, ...kids) {
+  const [name, ...cls] = tag.split('.');
+  const el = document.createElement(name || 'div');
+  if (cls.length) el.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'class') el.className += ` ${v}`;
+    else if (k === 'vars') for (const [n, x] of Object.entries(v)) x != null && el.style.setProperty(n, x);
+    else if (['value', 'checked', 'selected', 'draggable'].includes(k)) el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat(3).filter((x) => x !== null && x !== undefined && x !== false));
+  return el;
+}
+
+let S = null; // état reçu du processus principal
+const ui = { nav: 'library', q: '', selected: new Set(), detail: null, tab: 'theme', order: [], open: new Set(['Rangement']) };
+
+// ---------- Données ----------
+
+const byId = (id) => games().find((g) => g.id === id);
+let cache = null;
+function games() {
+  return (cache ??= [...S.games, ...S.manual].map((g) => {
+    const e = S.edits[g.id] || {}, st = S.stats[g.id] || {};
+    return { ...g, ...e, seconds: st.seconds || 0, launches: st.launches || 0, last: st.last || 0, live: S.running.includes(g.id), review: g.confidence === 'low' && !e.confirmed && !e.hidden };
+  }));
+}
+const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const visible = (g) => !g.hidden && !g.review;
+const folderOf = (g) => (S.folders.some((f) => f.id === g.folder) ? g.folder : null);
+const subfolders = (id) => S.folders.filter((f) => (f.parent || null) === id).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+function deepGames(id) { const ids = new Set([id]); let n; do { n = ids.size; for (const f of S.folders) if (ids.has(f.parent)) ids.add(f.id); } while (ids.size > n); return games().filter((g) => visible(g) && ids.has(g.folder)); }
+
+const VIEWS = {
+  library: ['Bibliothèque', (g) => visible(g) && (!S.settings.foldersFirst || !folderOf(g))],
+  all: ['Tous les jeux', visible],
+  favorites: ['Favoris', (g) => visible(g) && g.favorite],
+  recent: ['Joués récemment', (g) => visible(g) && g.last],
+  never: ['Jamais lancés', (g) => visible(g) && !g.launches],
+  review: ['À vérifier', (g) => g.review],
+  hidden: ['Masqués', (g) => g.hidden],
+};
+const SORTS = {
+  title: ['Titre', (a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true })],
+  last: ['Dernière partie', (a, b) => b.last - a.last],
+  time: ['Temps de jeu', (a, b) => b.seconds - a.seconds],
+  added: ['Date d’ajout', (a, b) => (b.addedAt || 0) - (a.addedAt || 0)],
+  source: ['Provenance', (a, b) => (SOURCES[a.source] || '').localeCompare(SOURCES[b.source] || '')],
+};
+
+function currentGames() {
+  const [kind, arg] = ui.nav.split(':');
+  const q = plain(ui.q).split(/\s+/).filter(Boolean);
+  let list;
+  if (q.length) list = games().filter((g) => !g.hidden && q.every((w) => plain(`${g.title} ${(g.tags || []).join(' ')} ${SOURCES[g.source]}`).includes(w)));
+  else if (kind === 'folder') list = games().filter((g) => visible(g) && g.folder === arg);
+  else if (kind === 'source') list = games().filter((g) => visible(g) && g.source === arg);
+  else list = games().filter(VIEWS[ui.nav][1]);
+  const key = ui.nav === 'recent' && !q.length ? 'last' : S.settings.sort;
+  const cmp = (SORTS[key] || SORTS.title)[1];
+  return list.sort((a, b) => cmp(a, b) * (key === S.settings.sort ? S.settings.sortDir : 1) || SORTS.title[1](a, b));
+}
+
+// ---------- Mise en forme ----------
+
+const fileUrl = (p) => (p ? `file:///${p.replace(/\\/g, '/').split('/').map((x, i) => (i ? encodeURIComponent(x) : x)).join('/')}` : null);
+const duration = (s) => (s < 60 ? (s ? '< 1 min' : 'Aucun') : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`);
+function ago(t) {
+  if (!t) return 'Jamais';
+  const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
+  return d <= 0 ? 'Aujourd’hui' : d === 1 ? 'Hier' : d < 31 ? `Il y a ${d} jours` : new Date(t).toLocaleDateString('fr-FR');
+}
+const hue = (s) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
+const slab = (g) => h('div.slab', { vars: { '--h': hue(g.title) } }, g.title);
+function picture(g, wide) {
+  const a = g.art || {};
+  const src = wide ? g.hero || a.hero || a.header || g.cover : g.cover || (S.settings.ratio === 'landscape' || S.settings.view === 'list' ? a.header || a.hero || a.cover : a.cover || a.header);
+  if (!src) return slab(g);
+  return h('img', { src: fileUrl(src), alt: '', loading: 'lazy', draggable: false, onerror: (e) => e.target.replaceWith(slab(g)) });
+}
+const luminance = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const palette = () => ({ ...(THEMES[S.settings.theme] || THEMES.basalte), ...S.settings.colors });
+
+function applySettings() {
+  const s = S.settings, c = palette(), st = document.documentElement.style;
+  for (const k of ['bg', 'surface', 'text', 'accent']) st.setProperty(`--${k}`, c[k]);
+  st.setProperty('--on-accent', luminance(c.accent) > 0.2 ? '#141617' : '#ffffff');
+  st.colorScheme = luminance(c.bg) > 0.3 ? 'light' : 'dark';
+  const font = (f) => `"${String(f).replace(/["\\;{}]/g, '')}"`;
+  st.setProperty('--title-font', font(s.titleFont)); st.setProperty('--body-font', font(s.bodyFont));
+  st.setProperty('--card-w', `${s.cardWidth}px`); st.setProperty('--gap', `${s.gap}px`); st.setProperty('--radius', `${s.radius}px`);
+  st.setProperty('--ratio', { portrait: '2 / 3', landscape: '92 / 43', square: '1' }[s.ratio]);
+  st.setProperty('--bg-blur', `${s.bgBlur}px`); st.setProperty('--bg-dim', s.bgDim / 100);
+  document.body.style.zoom = s.uiScale / 100;
+  document.body.className = `hover-${s.hover} sidebar-${s.sidebar} ${s.animations ? 'anim' : ''}`;
+  $('#custom-css').textContent = s.customCss;
+  $('#clock').hidden = !s.showClock;
+  backdrop();
+}
+function backdrop() {
+  const g = S.settings.gameBackdrop && ui.detail && byId(ui.detail);
+  const src = (g && (g.hero || g.art?.hero)) || S.settings.background;
+  $('#backdrop').style.backgroundImage = src ? `url("${fileUrl(src)}")` : '';
+}
+
+// ---------- Rendu ----------
+
+// Conserve le champ en cours de saisie quand l'écran se met à jour.
+function keepFocus(root, draw) {
+  const a = document.activeElement, key = root.contains(a) && a.dataset?.key;
+  const value = key && a.matches('input:not([type=checkbox]), textarea') ? a.value : null;
+  const pos = value !== null ? [a.selectionStart, a.selectionEnd] : null;
+  const top = root.scrollTop;
+  draw();
+  root.scrollTop = top;
+  if (!key) return;
+  const b = $(`[data-key="${CSS.escape(key)}"]`, root);
+  if (!b) return;
+  if (value !== null) b.value = value;
+  b.focus({ preventScroll: true });
+  if (pos) try { b.setSelectionRange(...pos); } catch { /* type sans sélection */ }
+}
+
+let queued = false;
+function render() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; renderNow(); }); }
+function renderNow() {
+  cache = null;
+  if (ui.nav.startsWith('folder:') && !S.folders.some((f) => `folder:${f.id}` === ui.nav)) ui.nav = 'library';
+  if (ui.detail && !byId(ui.detail)) ui.detail = null;
+  keepFocus($('#sidebar'), renderSidebar);
+  keepFocus($('#main'), renderMain);
+  keepFocus($('#detail'), renderDetail);
+  renderSelection();
+  backdrop();
+  $('#btn-scan').disabled = S.scanning;
+}
+
+function go(nav) { ui.nav = nav; ui.q = ''; $('#search').value = ''; ui.selected.clear(); renderNow(); $('#main').scrollTop = 0; }
+
+function navButton(nav, label, count, extra = {}) {
+  return h('button.nav', { 'data-key': `nav-${nav}`, 'aria-current': String(ui.nav === nav && !ui.q), onclick: () => go(nav), ...extra.props }, extra.lead, h('span', { title: label }, label), h('small', {}, String(count)));
+}
+function dropTarget(folderId) {
+  return {
+    ondragover: (e) => { if (e.dataTransfer.types.includes('monolith')) { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('drop'); } },
+    ondragleave: (e) => e.currentTarget.classList.remove('drop'),
+    ondrop: async (e) => {
+      const raw = e.dataTransfer.getData('monolith');
+      e.currentTarget.classList.remove('drop');
+      if (!raw) return;
+      e.preventDefault(); e.stopPropagation();
+      const d = JSON.parse(raw);
+      if (d.games) moveTo(d.games, folderId);
+      else if (d.folder !== folderId) { const f = S.folders.find((x) => x.id === d.folder); if (f && !(await api.saveFolder({ ...f, parent: folderId }))) toast('Un dossier ne peut pas aller dans son propre sous-dossier.'); }
+    },
+  };
+}
+
+function renderSidebar() {
+  const all = games(), count = (fn) => all.filter(fn).length;
+  const tree = (parent, depth) => subfolders(parent).map((f) => [
+    navButton(`folder:${f.id}`, f.name, deepGames(f.id).length, {
+      lead: h('i.swatch', { vars: { '--c': f.color } }),
+      props: { draggable: true, vars: { 'padding-left': `${10 + depth * 14}px` }, ondragstart: (e) => e.dataTransfer.setData('monolith', JSON.stringify({ folder: f.id })), oncontextmenu: (e) => folderMenu(e, f), ...dropTarget(f.id) },
+    }), tree(f.id, depth + 1)]);
+  const sources = Object.keys(SOURCES).filter((s) => all.some((g) => visible(g) && g.source === s));
+  const review = count((g) => g.review), hidden = count((g) => g.hidden);
+  $('#sidebar').replaceChildren(...[
+    navButton('library', 'Bibliothèque', count(visible), { props: dropTarget(null) }),
+    S.settings.foldersFirst && S.folders.length ? navButton('all', 'Tous les jeux', count(visible)) : null,
+    navButton('favorites', 'Favoris', count(VIEWS.favorites[1])),
+    navButton('recent', 'Joués récemment', count(VIEWS.recent[1])),
+    navButton('never', 'Jamais lancés', count(VIEWS.never[1])),
+    review ? navButton('review', 'À vérifier', review) : null,
+    hidden ? navButton('hidden', 'Masqués', hidden) : null,
+    h('h2', {}, 'Dossiers', h('button.quiet', { 'aria-label': 'Nouveau dossier', title: 'Nouveau dossier', onclick: () => newFolder(null) }, '+')),
+    ...tree(null, 0).flat(9),
+    S.folders.length ? null : h('p.empty-hint', {}, 'Crée un dossier avec +, puis glisse tes jeux dedans.'),
+    h('h2', {}, 'Provenance'),
+    ...sources.map((s) => navButton(`source:${s}`, SOURCES[s], count((g) => visible(g) && g.source === s))),
+  ].filter(Boolean));
+}
+
+function card(g) {
+  const s = S.settings;
+  return h('div.card', {
+    tabindex: 0, role: 'button', 'aria-label': g.title, 'data-id': g.id, 'data-key': `card-${g.id}`, draggable: true, title: g.title,
+    class: `${ui.selected.has(g.id) ? 'selected' : ''} ${ui.detail === g.id ? 'current' : ''}`,
+    onclick: (e) => clickCard(e, g.id), ondblclick: () => launch(g.id), oncontextmenu: (e) => gameMenu(e, g),
+    ondragstart: (e) => e.dataTransfer.setData('monolith', JSON.stringify({ games: ui.selected.has(g.id) ? [...ui.selected] : [g.id] })),
+  },
+  h('div.art', {}, picture(g), g.favorite && h('span.fav', { title: 'Favori' }), g.live && h('span.live', {}, 'En cours'),
+    s.view === 'grid' && h('button.play', { tabindex: -1, onclick: (e) => { e.stopPropagation(); launch(g.id); }, ondblclick: (e) => e.stopPropagation() }, 'Jouer')),
+  s.view === 'list' ? [h('div.name', {}, g.title), h('div.sub', {}, SOURCES[g.source]), h('div.sub', {}, g.seconds ? duration(g.seconds) : ago(g.last)),
+    h('button.play', { tabindex: -1, onclick: (e) => { e.stopPropagation(); launch(g.id); }, ondblclick: (e) => e.stopPropagation() }, 'Jouer')]
+    : [s.showTitles && h('div.name', {}, g.title), s.showSource && h('div.sub', {}, SOURCES[g.source])]);
+}
+
+function folderTile(f) {
+  const inside = deepGames(f.id);
+  const open = () => go(`folder:${f.id}`);
+  return h('div.folder', { tabindex: 0, role: 'button', 'data-key': `folder-${f.id}`, vars: { '--c': f.color }, draggable: true, onclick: open, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(); } },
+    oncontextmenu: (e) => folderMenu(e, f), ondragstart: (e) => e.dataTransfer.setData('monolith', JSON.stringify({ folder: f.id })), ...dropTarget(f.id) },
+  h('div.minis', {}, inside.slice(0, 4).map((g) => { const src = g.cover || g.art?.cover; return src ? h('img', { src: fileUrl(src), alt: '', draggable: false }) : slab(g); })),
+  h('div.name', {}, h('b', {}, f.name)), h('div.sub', {}, `${inside.length} jeu${inside.length > 1 ? 'x' : ''}`));
+}
+
+function heading() {
+  if (ui.q) return [`Résultats pour « ${ui.q} »`];
+  const [kind, arg] = ui.nav.split(':');
+  if (kind === 'source') return [SOURCES[arg]];
+  if (kind !== 'folder') return [VIEWS[ui.nav][0]];
+  const trail = [];
+  for (let f = S.folders.find((x) => x.id === arg); f; f = S.folders.find((x) => x.id === f.parent)) trail.unshift(f);
+  return [h('button.crumb', { onclick: () => go('library') }, 'Bibliothèque'), ...trail.flatMap((f, i) => [' / ', i === trail.length - 1 ? f.name : h('button.crumb', { onclick: () => go(`folder:${f.id}`) }, f.name)])];
+}
+
+function emptyState() {
+  const scanning = S.scanning && !S.games.length;
+  const [title, text] = scanning ? ['Recherche de tes jeux', 'Ils apparaissent ici dès que le scan est terminé, en général en moins d’une minute.']
+    : ui.q ? ['Aucun jeu trouvé', 'Essaie un autre mot, ou ajoute le jeu à la main.']
+    : ui.nav.startsWith('folder:') ? ['Ce dossier est vide', 'Glisse des jeux dessus depuis la bibliothèque, ou ajoute-en un directement ici.']
+    : ui.nav === 'favorites' ? ['Aucun favori', 'Clic droit sur un jeu, puis « Ajouter aux favoris ».']
+    : ['Rien à afficher ici', 'Lance un scan, ou ajoute un jeu à la main.'];
+  return h('div.empty', {}, h('h2', {}, title), h('p', {}, text), !scanning && h('button.primary', { onclick: addMenu }, 'Ajouter un jeu'));
+}
+
+function renderMain() {
+  const s = S.settings, list = currentGames();
+  ui.order = list.map((g) => g.id);
+  const folderId = ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null;
+  const folders = ui.q ? [] : folderId ? subfolders(folderId) : ui.nav === 'library' && s.foldersFirst ? subfolders(null) : [];
+  const last = s.showHero && !ui.q && ui.nav === 'library' && games().filter((g) => visible(g) && g.last).sort((a, b) => b.last - a.last)[0];
+  const save = (k) => (e) => setSetting(k, e.target.value);
+  $('#main').replaceChildren(...[
+    last && h('section.hero', {}, (last.hero || last.art?.hero || last.art?.header) && picture(last, true),
+      h('div', {}, h('h1', {}, last.title), h('p', {}, `${ago(last.last)}${last.seconds ? `, ${duration(last.seconds)} de jeu au total` : ''}`), h('button.primary', { 'data-key': 'hero-play', onclick: () => launch(last.id) }, last.live ? 'En cours' : 'Reprendre'))),
+    h('div.bar', {}, h('h1', {}, ...heading(), h('small', {}, String(list.length))),
+      ui.nav === 'review' && list.length ? h('button', { onclick: () => api.edit(list.map((g) => g.id), { confirmed: true }) }, 'Tout garder') : null,
+      folderId || ui.nav === 'library' ? h('button', { onclick: () => newFolder(folderId) }, 'Nouveau dossier') : null,
+      list.length > 1 && h('button', { onclick: () => { const g = list[Math.floor(Math.random() * list.length)]; openDetail(g.id); $(`[data-id="${CSS.escape(g.id)}"]`)?.scrollIntoView({ block: 'center' }); } }, 'Au hasard'),
+      h('select', { 'data-key': 'sort', 'aria-label': 'Trier par', onchange: save('sort') }, Object.entries(SORTS).map(([k, [n]]) => h('option', { value: k, selected: s.sort === k }, n))),
+      h('button', { 'data-key': 'dir', 'aria-label': 'Inverser l’ordre', title: 'Inverser l’ordre', onclick: () => setSetting('sortDir', -s.sortDir) }, s.sortDir > 0 ? '↓' : '↑'),
+      h('button', { 'data-key': 'view', onclick: () => setSetting('view', s.view === 'grid' ? 'list' : 'grid') }, s.view === 'grid' ? 'Liste' : 'Grille')),
+    ui.nav === 'review' && list.length ? h('p.empty-hint', { vars: { 'padding': '0 0 16px' } }, 'Ces programmes ressemblent à des jeux sans certitude. Clic droit pour les garder ou les masquer.') : null,
+    folders.length && h('div.grid', {}, folders.map(folderTile)),
+    list.length ? h('div.grid', { class: s.view === 'list' ? 'list' : '' }, list.map(card)) : !folders.length && emptyState(),
+  ].filter(Boolean));
+}
+
+const field = (label, control) => h('label.field', {}, h('span', {}, label), control);
+function folderOptions(current) {
+  const walk = (p, d) => subfolders(p).flatMap((f) => [h('option', { value: f.id, selected: current === f.id }, `${'\u2003'.repeat(d)}${f.name}`), ...walk(f.id, d + 1)]);
+  return [h('option', { value: '' }, 'Aucun'), ...walk(null, 0)];
+}
+
+function renderDetail() {
+  const box = $('#detail'), g = ui.detail && byId(ui.detail);
+  box.hidden = !g;
+  if (!g) return box.replaceChildren();
+  const base = [...S.games, ...S.manual].find((x) => x.id === g.id);
+  const edit = (patch) => api.edit([g.id], patch);
+  const text = (key, extra = {}) => ({ 'data-key': `d-${key}-${g.id}`, value: g[key] || '', onchange: (e) => edit({ [key]: e.target.value.trim() || null }), spellcheck: 'false', ...extra });
+  const exe = g.exeOverride || g.exe;
+  const exes = [...new Set([exe, base.exe, ...(g.candidates || [])].filter(Boolean))];
+  const short = (p) => (p.toLowerCase().startsWith(g.root.toLowerCase()) ? p.slice(g.root.length + 1) : p);
+  const section = (name, ...kids) => h('details', { open: ui.open.has(name), ontoggle: (e) => (e.target.open ? ui.open.add(name) : ui.open.delete(name)) }, h('summary', {}, name), h('div', {}, ...kids));
+  const image = (key, label) => h('div.row', {}, h('button', { onclick: async () => { const p = await api.pickImage(); if (p) edit({ [key]: p }); } }, label), g[key] && h('button.quiet', { onclick: () => edit({ [key]: null }) }, 'Rétablir'));
+  box.replaceChildren(
+    h('div.top', {}, picture(g, true), h('button', { 'aria-label': 'Fermer la fiche', onclick: () => openDetail(null) }, 'Fermer')),
+    h('div.body', {},
+      h('div', {}, h('h1', {}, g.title), h('p.meta', {}, [SOURCES[g.source], ...(g.tags || [])].join(', '))),
+      g.review && h('div.row', {}, h('button', { onclick: () => edit({ confirmed: true }) }, 'C’est un jeu'), h('button', { onclick: () => edit({ hidden: true }) }, 'Ce n’est pas un jeu')),
+      h('div.row', {}, g.live ? h('button.primary', { 'data-key': 'd-stop', title: 'Arrête le compteur sans fermer le jeu', onclick: () => api.stopTracking(g.id) }, 'En cours : arrêter le compteur') : h('button.primary', { 'data-key': 'd-play', onclick: () => launch(g.id) }, 'Jouer'),
+        h('button', { 'data-key': 'd-fav', onclick: () => edit({ favorite: g.favorite ? null : true }) }, g.favorite ? 'Retirer des favoris' : 'Favori')),
+      g.note && h('p.note', {}, g.note),
+      h('dl', {}, ...[['Temps de jeu', duration(g.seconds)], ['Parties', String(g.launches)], ['Dernière', ago(g.last)]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
+      section('Rangement',
+        field('Titre', h('input', text('title'))),
+        field('Dossier', h('select', { 'data-key': 'd-folder', onchange: (e) => edit({ folder: e.target.value || null }) }, folderOptions(g.folder))),
+        field('Tags, séparés par des virgules', h('input', text('tags', { value: (g.tags || []).join(', '), onchange: (e) => { const t = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); edit({ tags: t.length ? t : null }); } }))),
+        field('Notes', h('textarea', text('notes')))),
+      section('Lancement',
+        g.uri && field('Méthode', h('select', { 'data-key': 'd-mode', onchange: (e) => edit({ launchMode: e.target.value === 'launcher' ? 'launcher' : null }) }, h('option', { value: 'direct' }, 'Directement'), h('option', { value: 'launcher', selected: g.launchMode === 'launcher' }, `Avec ${SOURCES[g.source]}`))),
+        exes.length ? field('Exécutable', h('select', { 'data-key': 'd-exe', onchange: (e) => edit({ exeOverride: e.target.value === base.exe ? null : e.target.value }) }, exes.map((p) => h('option', { value: p, selected: p === exe }, short(p))))) : null,
+        h('button', { onclick: async () => { const p = await api.pickExe(g.id); if (p) edit({ exeOverride: p }); } }, 'Choisir un autre fichier'),
+        field('Arguments de lancement', h('input', text('args', { placeholder: '-windowed -novid', onchange: (e) => edit({ args: e.target.value.trim() === (base.args || '') ? null : e.target.value.trim() }) }))),
+        h('label.check', {}, h('input', { type: 'checkbox', 'data-key': 'd-admin', checked: !!g.admin, onchange: (e) => edit({ admin: e.target.checked || null }) }), 'Lancer en administrateur'),
+        h('p.path', {}, exe || g.root)),
+      section('Images', image('cover', 'Changer la jaquette'), image('hero', 'Changer la bannière')),
+      h('div.row', {}, h('button.quiet', { onclick: () => api.openFolder(g.id) }, 'Ouvrir l’emplacement'),
+        h('button.quiet', { onclick: () => edit({ hidden: g.hidden ? null : true }) }, g.hidden ? 'Réafficher' : 'Masquer'),
+        g.source === 'manual' && h('button.quiet', { onclick: () => removeManual(g) }, 'Retirer'))));
+}
+
+function renderSelection() {
+  const ids = [...ui.selected], box = $('#selection');
+  box.hidden = !ids.length;
+  if (!ids.length) return;
+  const done = (patch) => { api.edit(ids, patch); ui.selected.clear(); };
+  box.replaceChildren(h('b', {}, `${ids.length} sélectionné${ids.length > 1 ? 's' : ''}`), h('button', { onclick: (e) => moveMenu(e, ids) }, 'Déplacer'), h('button', { onclick: () => done({ favorite: true }) }, 'Favoris'),
+    h('button', { onclick: () => done({ hidden: true }) }, 'Masquer'), h('button', { onclick: () => { ui.selected.clear(); render(); } }, 'Annuler'));
+}
+
+// ---------- Actions ----------
+
+function openDetail(id) { ui.detail = id; renderNow(); }
+function clickCard(e, id) {
+  if (e.ctrlKey) { if (!ui.selected.delete(id)) ui.selected.add(id); ui.anchor = id; return renderNow(); }
+  if (e.shiftKey) { const a = Math.max(0, ui.order.indexOf(ui.anchor || ui.detail)), b = ui.order.indexOf(id); for (const x of ui.order.slice(Math.min(a, b), Math.max(a, b) + 1)) ui.selected.add(x); return renderNow(); }
+  if (ui.selected.size) ui.selected.clear();
+  ui.anchor = id;
+  // Mise à jour ciblée : redessiner la grille ici ferait perdre le double-clic.
+  ui.detail = id;
+  for (const c of $$('.card')) { c.classList.toggle('current', c.dataset.id === id); c.classList.remove('selected'); }
+  renderDetail(); renderSelection(); backdrop();
+}
+async function launch(id, mode) {
+  const g = byId(id);
+  if (g.live) return toast(`${g.title} est déjà en cours.`);
+  toast(`Lancement de ${g.title}`);
+  const r = await api.launch(id, mode);
+  if (r?.error) toast(r.error, g.uri && mode !== 'launcher' ? { label: `Lancer avec ${SOURCES[g.source]}`, run: () => launch(id, 'launcher') } : null);
+}
+function moveTo(ids, folder) {
+  api.edit(ids, { folder }); ui.selected.clear();
+  const name = folder ? S.folders.find((f) => f.id === folder)?.name : 'la bibliothèque';
+  toast(`${ids.length > 1 ? `${ids.length} jeux déplacés` : 'Jeu déplacé'} dans ${name}.`);
+}
+const FOLDER_COLORS = ['#f0553a', '#e0a33a', '#8fae4a', '#45b09c', '#4f8fc4', '#a27bc7', '#d77a9a', '#9a978f'];
+async function newFolder(parent, gameIds) {
+  const r = await ask({ title: 'Nouveau dossier', value: '', color: FOLDER_COLORS[S.folders.length % FOLDER_COLORS.length], ok: 'Créer' });
+  if (!r) return;
+  const f = await api.saveFolder({ name: r.value, color: r.color, parent });
+  if (f && gameIds) { api.edit(gameIds, { folder: f.id }); ui.selected.clear(); }
+}
+async function removeManual(g) { if (await ask({ title: `Retirer ${g.title} ?`, text: 'Le jeu quitte Monolith. Ses fichiers restent sur ton disque.', ok: 'Retirer' })) { ui.detail = null; api.removeManual(g.id); } }
+
+async function addGames(kind) { added(await api.addGames(kind, ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null)); }
+function added(r) {
+  if (!r) return;
+  if (r.rejected) toast(`${r.rejected} élément${r.rejected > 1 ? 's' : ''} ignoré${r.rejected > 1 ? 's' : ''} : aucun jeu trouvé dedans.`);
+  if (r.ids.length) { toast(r.ids.length > 1 ? `${r.ids.length} jeux ajoutés.` : 'Jeu ajouté.'); setTimeout(() => openDetail(r.ids[0]), 60); }
+}
+function addMenu(e) {
+  e.stopPropagation?.();
+  menu(e, [['Un fichier (.exe, raccourci, .bat)', () => addGames('file')], ['Un dossier de jeu', () => addGames('folder')], null, ['Un dossier de rangement', () => newFolder(ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null)]]);
+}
+
+// ---------- Menus et boîtes ----------
+
+function menu(e, items) {
+  e.preventDefault(); e.stopPropagation();
+  const box = $('#menu');
+  box.replaceChildren(...items.filter((x) => x !== false).map((i) => (i ? h('button', { role: 'menuitem', onclick: (ev) => { ev.stopPropagation(); box.hidden = true; i[1](ev); } }, i[0]) : h('hr'))));
+  box.hidden = false;
+  const r = e.clientX ? { x: e.clientX, y: e.clientY } : (() => { const b = e.currentTarget.getBoundingClientRect(); return { x: b.left, y: b.bottom }; })();
+  const z = S.settings.uiScale / 100;
+  box.style.left = `${Math.max(4, Math.min(r.x / z, innerWidth / z - box.offsetWidth - 6))}px`;
+  box.style.top = `${Math.max(4, Math.min(r.y / z, innerHeight / z - box.offsetHeight - 6))}px`;
+  $('button', box)?.focus({ focusVisible: false });
+}
+function moveMenu(e, ids) {
+  const at = { clientX: e.clientX || innerWidth / 2, clientY: e.clientY || innerHeight / 2, preventDefault() {}, stopPropagation() {} };
+  const walk = (p, d) => subfolders(p).flatMap((f) => [[`${'\u2003'.repeat(d)}${f.name}`, () => moveTo(ids, f.id)], ...walk(f.id, d + 1)]);
+  menu(at, [...walk(null, 0), S.folders.length ? null : false, ['Nouveau dossier…', () => newFolder(null, ids)], ['Sortir du dossier', () => moveTo(ids, null)]]);
+}
+function gameMenu(e, g) {
+  const ids = ui.selected.has(g.id) ? [...ui.selected] : [g.id], edit = (p) => { api.edit(ids, p); ui.selected.clear(); };
+  menu(e, [
+    ['Jouer', () => launch(g.id)], g.uri ? [`Lancer avec ${SOURCES[g.source]}`, () => launch(g.id, 'launcher')] : false, null,
+    g.review ? ['C’est un jeu : garder', () => edit({ confirmed: true })] : false,
+    [g.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris', () => edit({ favorite: g.favorite ? null : true })],
+    ['Déplacer vers un dossier…', () => moveMenu(e, ids)], ['Personnaliser ce jeu', () => openDetail(g.id)], null,
+    ['Ouvrir l’emplacement', () => api.openFolder(g.id)], [g.hidden ? 'Réafficher' : 'Masquer', () => edit({ hidden: g.hidden ? null : true })],
+    g.source === 'manual' ? ['Retirer de Monolith', () => removeManual(g)] : false]);
+}
+function folderMenu(e, f) {
+  menu(e, [['Ouvrir', () => go(`folder:${f.id}`)], ['Nouveau sous-dossier', () => newFolder(f.id)],
+    ['Renommer ou recolorer', async () => { const r = await ask({ title: 'Modifier le dossier', value: f.name, color: f.color || FOLDER_COLORS[0], ok: 'Enregistrer' }); if (r) api.saveFolder({ ...f, name: r.value, color: r.color }); }],
+    f.parent ? ['Sortir de son dossier parent', () => api.saveFolder({ ...f, parent: null })] : false, null,
+    ['Supprimer le dossier', async () => { if (await ask({ title: `Supprimer « ${f.name} » ?`, text: 'Ses jeux et sous-dossiers remontent d’un niveau. Rien n’est effacé du disque.', ok: 'Supprimer' })) api.deleteFolder(f.id); }]]);
+}
+function ask({ title, text, value, color, ok }) {
+  const d = $('#ask');
+  return new Promise((resolve) => {
+    let result = null, chosen = color;
+    const input = value !== undefined && h('input', { value, maxlength: 80, 'aria-label': 'Nom', placeholder: 'Nom du dossier' });
+    const colors = color && h('div.colors', {}, FOLDER_COLORS.map((c) => h('button', { type: 'button', 'aria-label': `Couleur ${c}`, 'aria-pressed': String(c === color), vars: { '--c': c }, onclick: (e) => { chosen = c; for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target)); } })));
+    d.replaceChildren(h('form', { onsubmit: (e) => { e.preventDefault(); if (input && !input.value.trim()) return input.focus(); result = { value: input ? input.value.trim() : true, color: chosen }; d.close(); } },
+      h('h2', {}, title), text && h('p', {}, text), input, colors, h('div.row', {}, h('button', { type: 'button', onclick: () => d.close() }, 'Annuler'), h('button.primary', {}, ok))));
+    d.onclose = () => resolve(result);
+    d.showModal(); (input || $('.primary', d)).focus();
+  });
+}
+function toast(text, action) {
+  const t = h('div.toast', {}, text, action && h('button.primary', { onclick: () => { t.remove(); action.run(); } }, action.label));
+  $('#toasts').append(t);
+  while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();
+  setTimeout(() => t.remove(), action ? 20000 : 4000);
+}
+
+// ---------- Personnalisation ----------
+
+let saveTimer; const pending = {};
+function setSetting(key, value, redraw = true) {
+  S.settings[key] = value; pending[key] = value;
+  applySettings(); if (redraw) render();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => { const p = { ...pending }; for (const k of Object.keys(pending)) delete pending[k]; if ((await api.saveSettings(p)) === false) toast('Ce raccourci clavier est refusé ou déjà pris par un autre programme.'); }, 300);
+}
+const row = (label, control, help) => h('label.setting', {}, h('span', {}, label, help && h('small', {}, help)), control);
+const toggle = (k, label, help) => row(label, h('input', { type: 'checkbox', checked: !!S.settings[k], onchange: (e) => setSetting(k, e.target.checked) }), help);
+const choice = (k, label, options, help) => row(label, h('select', { onchange: (e) => setSetting(k, e.target.value) }, Object.entries(options).map(([v, n]) => h('option', { value: v, selected: S.settings[k] === v }, n))), help);
+function range(k, label, min, max, unit, step = 1) {
+  const out = h('output', {}, `${S.settings[k]}${unit}`), live = k !== 'uiScale';
+  const set = (e) => setSetting(k, Number(e.target.value), false);
+  return row(label, h('div.range', {}, h('input', { type: 'range', min, max, step, value: S.settings[k], oninput: (e) => { out.textContent = `${e.target.value}${unit}`; if (live) set(e); }, onchange: set }), out));
+}
+const fontRow = (k, label) => row(label, h('input', { list: 'fonts', value: S.settings[k], onchange: (e) => setSetting(k, e.target.value.trim() || 'Segoe UI') }));
+function pathList(k, label, help) {
+  return h('div', {}, h('b', {}, label), h('p.path', {}, help), h('div.paths', {}, S.settings[k].map((p) => h('div', {}, h('span', {}, p), h('button.quiet', { onclick: () => { setSetting(k, S.settings[k].filter((x) => x !== p)); drawSettings(); } }, 'Retirer'))),
+    h('button', { onclick: async () => { const p = await api.pickFolder(); if (p && !S.settings[k].includes(p)) { setSetting(k, [...S.settings[k], p]); drawSettings(); } } }, 'Ajouter un dossier')));
+}
+
+const TABS = {
+  theme: ['Thème', () => [
+    h('div.themes', {}, Object.entries(THEMES).map(([k, t]) => h('button', { 'aria-pressed': String(S.settings.theme === k), vars: { '--tb': t.bg, '--tt': t.text, '--ts': t.surface, '--ta': t.accent }, onclick: () => { setSetting('colors', {}); setSetting('theme', k); drawSettings(); } }, h('i'), h('span', {}, t.name)))),
+    h('h2', {}, 'Couleurs'),
+    ...[['accent', 'Accent'], ['bg', 'Fond'], ['surface', 'Panneaux'], ['text', 'Texte']].map(([k, n]) => row(n, h('input', { type: 'color', value: palette()[k], oninput: (e) => setSetting('colors', { ...S.settings.colors, [k]: e.target.value }, false) }))),
+    h('h2', {}, 'Typographie'), h('datalist', { id: 'fonts' }, FONTS.map((f) => h('option', { value: f }))),
+    fontRow('titleFont', 'Police des titres'), fontRow('bodyFont', 'Police du texte'), range('uiScale', 'Taille de l’interface', 80, 150, ' %', 5)]],
+  grid: ['Grille', () => [
+    choice('view', 'Affichage', { grid: 'Grille', list: 'Liste' }), choice('ratio', 'Format des cartes', { portrait: 'Portrait', landscape: 'Paysage', square: 'Carré' }),
+    range('cardWidth', 'Largeur des cartes', 90, 380, ' px', 2), range('gap', 'Espacement', 0, 48, ' px'), range('radius', 'Arrondi des angles', 0, 28, ' px'),
+    choice('hover', 'Effet au survol', { lift: 'Soulever', zoom: 'Agrandir', glow: 'Halo', none: 'Aucun' }), toggle('showTitles', 'Afficher les titres'), toggle('showSource', 'Afficher la provenance'),
+    toggle('foldersFirst', 'Ranger les jeux dans leurs dossiers', 'Sinon, la bibliothèque les montre tous.')]],
+  background: ['Fond', () => [
+    h('div.paths', {}, h('button', { onclick: async () => { const p = await api.pickImage(); if (p) { setSetting('background', p); drawSettings(); } } }, S.settings.background ? 'Changer l’image de fond' : 'Choisir une image de fond'), S.settings.background && h('button.quiet', { onclick: () => { setSetting('background', null); drawSettings(); } }, 'Retirer l’image')),
+    range('bgDim', 'Assombrissement', 0, 95, ' %'), range('bgBlur', 'Flou', 0, 40, ' px'), toggle('gameBackdrop', 'Fond du jeu sélectionné', 'Affiche l’illustration du jeu ouvert derrière la bibliothèque.')]],
+  layout: ['Disposition', () => [
+    choice('sidebar', 'Barre latérale', { left: 'À gauche', right: 'À droite', hidden: 'Masquée' }), toggle('showHero', 'Bannière du dernier jeu'), toggle('showClock', 'Horloge'), toggle('animations', 'Animations'), toggle('startFullscreen', 'Démarrer en plein écran', 'F11 pour basculer à tout moment.')]],
+  behavior: ['Comportement', () => [
+    choice('onLaunch', 'Au lancement d’un jeu', { minimize: 'Réduire Monolith', tray: 'Cacher près de l’horloge', none: 'Ne rien faire' }), toggle('restoreAfter', 'Revenir quand le jeu se ferme'),
+    toggle('closeToTray', 'Rester actif après fermeture', 'Monolith reste près de l’horloge Windows.'), toggle('autostart', 'Démarrer avec Windows'),
+    row('Raccourci global', h('input', { value: S.settings.shortcut, placeholder: 'Clique, puis tape', readonly: true, onkeydown: shortcutKey }), 'Affiche Monolith depuis n’importe où. Suppr pour effacer.')]],
+  scan: ['Scan', () => [
+    h('p.path', {}, S.lastScan ? `Dernier scan : ${new Date(S.lastScan).toLocaleString('fr-FR')}` : 'Aucun scan pour l’instant.'),
+    toggle('scanOnStart', 'Scanner au démarrage'), toggle('removable', 'Inclure les clés et disques amovibles'), toggle('onlineArt', 'Chercher les jaquettes en ligne', 'Envoie le titre des jeux sans image au magasin Steam ou à Epic.'),
+    h('button', { onclick: () => { api.fetchArt(); toast('Recherche des jaquettes manquantes.'); } }, 'Relancer la recherche de jaquettes'),
+    pathList('scanPaths', 'Dossiers à scanner', 'Vide : tous les disques.'), pathList('excluded', 'Dossiers à ignorer', 'Leur contenu n’apparaît jamais.')]],
+  advanced: ['Avancé', () => [
+    h('label', {}, h('b', {}, 'CSS libre'), h('p.path', {}, 'Change n’importe quel élément. Exemple : .card .name { text-align: center }'), h('textarea#css', { id: 'css', value: S.settings.customCss, spellcheck: 'false', oninput: (e) => setSetting('customCss', e.target.value, false) })),
+    h('h2', {}, 'Sauvegarde'),
+    h('div.paths', {}, h('button', { onclick: async () => { if (await api.exportData()) toast('Sauvegarde exportée.'); } }, 'Exporter mes réglages et dossiers'), h('button', { onclick: async () => { const r = await api.importData(); if (r?.error) toast(r.error); else if (r) { drawSettings(); toast('Sauvegarde importée.'); } } }, 'Importer une sauvegarde')),
+    h('p.path', {}, `Monolith ${S.version}`)]],
+};
+function shortcutKey(e) {
+  if (e.key === 'Tab' || e.key === 'Escape') return;
+  e.preventDefault();
+  if (['Delete', 'Backspace'].includes(e.key)) { e.target.value = ''; return setSetting('shortcut', ''); }
+  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+  const key = /^Key/.test(e.code) ? e.code.slice(3) : /^Digit/.test(e.code) ? e.code.slice(5) : /^F\d+$/.test(e.key) ? e.key : e.code === 'Space' ? 'Space' : null;
+  const mods = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
+  if (!key || (!mods.length && !/^F\d+$/.test(key))) return;
+  e.target.value = [...mods, key].join('+'); setSetting('shortcut', e.target.value);
+}
+function drawSettings() {
+  const d = $('#settings'), top = $('.pane', d)?.scrollTop || 0;
+  d.replaceChildren(h('header', {}, h('h1', {}, 'Personnaliser'), h('button', { onclick: () => d.close() }, 'Fermer')),
+    h('div.tabs', { role: 'tablist' }, Object.entries(TABS).map(([k, [n]]) => h('button', { role: 'tab', 'aria-selected': String(ui.tab === k), onclick: () => { ui.tab = k; drawSettings(); $('.pane', d).scrollTop = 0; } }, n))),
+    h('div.pane', {}, ...TABS[ui.tab][1]().filter(Boolean)));
+  $('.pane', d).scrollTop = top;
+}
+
+// ---------- Clavier et manette ----------
+
+function moveFocus(dx, dy) {
+  const cells = $$('.folder, .card', $('#main'));
+  if (!cells.length) return;
+  const cur = cells.indexOf(document.activeElement);
+  if (cur < 0) return cells[0].focus();
+  if (dx) return cells[Math.max(0, Math.min(cells.length - 1, cur + dx))].focus();
+  const a = cells[cur].getBoundingClientRect(), cx = a.left + a.width / 2;
+  const rows = cells.map((c) => ({ c, r: c.getBoundingClientRect() })).filter(({ r }) => (dy > 0 ? r.top > a.top + 8 : r.top < a.top - 8));
+  rows.sort((p, q) => dy * (p.r.top - q.r.top) || Math.abs(p.r.left + p.r.width / 2 - cx) - Math.abs(q.r.left + q.r.width / 2 - cx))[0]?.c.focus();
+}
+function back() {
+  if (!$('#menu').hidden) $('#menu').hidden = true;
+  else if ($('dialog[open]')) $('dialog[open]').close();
+  else if (ui.selected.size) { ui.selected.clear(); renderNow(); } else if (ui.detail) openDetail(null);
+  else if (ui.q || ui.nav !== 'library') go('library');
+}
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); return $('#search').focus(); }
+  if ($('dialog[open]')) return;
+  if (e.key === 'Escape') { document.activeElement?.blur(); return back(); }
+  if (!$('#menu').hidden && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const b = $$('button', $('#menu')); return b[(b.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); }
+  if (e.target.matches('input, textarea, select')) { if (e.target.id === 'search' && ['ArrowDown', 'Enter'].includes(e.key)) { e.preventDefault(); moveFocus(1, 0); } return; }
+  const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (dir) { e.preventDefault(); return moveFocus(...dir); }
+  const id = document.activeElement?.dataset?.id;
+  if (id && e.target === document.activeElement) { if (e.key === 'Enter') launch(id); if (e.key === ' ') { e.preventDefault(); openDetail(id); } }
+});
+let padBefore = [], padAt = 0;
+function pollPad() {
+  const p = document.hasFocus() && [...navigator.getGamepads()].find(Boolean);
+  if (p) {
+    const b = p.buttons.map((x) => x.pressed), hit = (i) => b[i] && !padBefore[i], now = performance.now();
+    const dx = b[14] || p.axes[0] < -0.6 ? -1 : b[15] || p.axes[0] > 0.6 ? 1 : 0, dy = b[12] || p.axes[1] < -0.6 ? -1 : b[13] || p.axes[1] > 0.6 ? 1 : 0;
+    if ((dx || dy) && now - padAt > 190) { padAt = now; moveFocus(dx, dx ? 0 : dy); }
+    const el = document.activeElement, id = el?.dataset?.id;
+    if (hit(0)) id ? launch(id) : el?.click();
+    if (hit(1)) back();
+    if (hit(2) && id) openDetail(id);
+    if (hit(3) && id) api.edit([id], { favorite: byId(id).favorite ? null : true });
+    padBefore = b;
+  }
+  requestAnimationFrame(pollPad);
+}
+addEventListener('gamepadconnected', () => { toast('Manette prête. A : jouer, X : fiche, Y : favori, B : retour.'); if (!padAt) { padAt = 1; pollPad(); } });
+
+// ---------- Glisser-déposer depuis Windows ----------
+
+const isFiles = (e) => e.dataTransfer?.types.includes('Files');
+addEventListener('dragover', (e) => { if (isFiles(e)) { e.preventDefault(); $('#dropzone').hidden = false; } });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('#dropzone').hidden = true; });
+addEventListener('drop', async (e) => {
+  $('#dropzone').hidden = true;
+  if (!isFiles(e)) return;
+  e.preventDefault();
+  added(await api.addPaths([...e.dataTransfer.files].map(api.pathOf).filter(Boolean), ui.nav.startsWith('folder:') ? ui.nav.slice(7) : null));
+});
+
+// ---------- Démarrage ----------
+
+let found = 0;
+const scanText = (t) => { $('#scanbar').hidden = !t; if (t) $('#scanbar span').textContent = t; };
+api.on((e) => {
+  if (e.type === 'state') { const local = { ...pending }; S = e.state; Object.assign(S.settings, local); applySettings(); render(); }
+  if (e.type === 'art') { const g = [...S.games, ...S.manual].find((x) => x.id === e.id); if (g) { g.art = e.art; render(); } }
+  if (e.type === 'scan-start') { found = 0; S.scanning = true; scanText('Lecture des lanceurs installés…'); render(); }
+  if (e.type === 'game') { found++; scanText(`${found} jeux trouvés. Dernier : ${e.game.title}`); }
+  if (e.type === 'progress') scanText(`${found} jeux trouvés. ${e.count.toLocaleString('fr-FR')} dossiers parcourus : ${e.dir}`);
+  if (e.type === 'scan-done') { scanText(null); if (e.cancelled) toast('Scan arrêté. Les jeux déjà connus sont conservés.'); else if (e.first) toast(`${e.total} jeux trouvés en ${Math.round(e.ms / 1000)} s.`); else if (e.added) toast(`${e.added} nouveau${e.added > 1 ? 'x' : ''} jeu${e.added > 1 ? 'x' : ''} trouvé${e.added > 1 ? 's' : ''}.`); for (const x of e.errors) toast(x); }
+  if (e.type === 'scan-error') { scanText(null); toast(`Le scan a échoué : ${e.message}`); }
+  if (e.type === 'ended' && e.failed) {
+    const g = byId(e.id);
+    if (g) toast(`${g.title} s’est fermé tout de suite ou n’a pas démarré.${e.canFallback ? ` Il a peut-être besoin de ${SOURCES[g.source]}.` : ''}`, e.canFallback ? { label: `Lancer avec ${SOURCES[g.source]}`, run: () => launch(e.id, 'launcher') } : { label: 'Voir ses réglages', run: () => { ui.open.add('Lancement'); openDetail(e.id); } });
+  }
+});
+$('#search').addEventListener('input', (e) => { ui.q = e.target.value.trim(); render(); });
+$('#btn-add').addEventListener('click', addMenu);
+$('#btn-scan').addEventListener('click', () => api.scan());
+$('#btn-settings').addEventListener('click', () => { drawSettings(); $('#settings').showModal(); });
+$('#settings').addEventListener('click', (e) => { if (e.target.id === 'settings' && e.offsetX < 0) e.target.close(); });
+$('#scan-cancel').addEventListener('click', () => api.cancelScan());
+for (const b of $$('[data-win]')) b.addEventListener('click', () => api.window(b.dataset.win));
+addEventListener('click', () => { $('#menu').hidden = true; });
+const tick = () => { $('#clock').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
+tick(); setInterval(tick, 5000);
+api.state().then((s) => { S = s; applySettings(); renderNow(); });
