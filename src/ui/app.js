@@ -271,7 +271,8 @@ function applySettings() {
   document.body.className = `d-${DESIGNS[s.design] ? s.design : 'cinema'} hover-${s.hover} sidebar-${s.sidebar} ${s.animations ? 'anim' : ''}`;
   $('#custom-css').textContent = s.customCss;
   $('#clock').hidden = !s.showClock;
-  fitCards();
+  setPanelWidths();
+  layoutPanels();
   backdrop();
 }
 function backdrop() {
@@ -394,55 +395,6 @@ function render() {
     renderNow();
   });
 }
-// Ouvrir la fiche ne change pas la taille des cartes : elles gardent la largeur exacte qu'elles ont fiche fermée.
-// Pour ne jamais laisser de vide à côté d'elles, la fiche s'ajuste un peu (FIT), puis l'espace entre les cartes (SPREAD).
-const FIT = 90,
-  SPREAD = 24;
-let fitted = '';
-function fitCards() {
-  const main = $('#main'),
-    grid = $('.grid:not(.list)', main);
-  const open = grid && !isGalerie() && !$('#detail').hidden;
-  const { cardWidth, gap, design, sidebar } = S.settings;
-  const key = open ? [innerWidth, cardWidth, gap, design, sidebar, ui.nav, main.querySelectorAll('.card').length].join() : '';
-  if (key === fitted) return;
-  fitted = key;
-  const layout = $('#layout'),
-    detail = $('#detail'),
-    top = main.scrollTop;
-  main.style.removeProperty('--tile');
-  layout.style.removeProperty('--fit');
-  if (!open) return;
-  layout.classList.add('measuring');
-  const width = parseFloat(getComputedStyle(grid).gridTemplateColumns);
-  layout.classList.remove('measuring');
-  const { tile, fit } = fitColumns({
-    width,
-    gap,
-    room: grid.getBoundingClientRect().width,
-    spare: detail.offsetWidth - parseFloat(getComputedStyle(detail).getPropertyValue('--detail-min')),
-  });
-  main.style.setProperty('--tile', `min(${tile}px, 100%)`);
-  layout.style.setProperty('--fit', `${fit}px`);
-  main.scrollTop = top;
-}
-// width : largeur voulue ; room : place disponible ; spare : ce que la fiche peut céder. Un pixel de marge pour les arrondis.
-function fitColumns({ width, gap, room, spare }) {
-  const step = width + gap,
-    n = Math.floor((room + gap) / step),
-    empty = room + gap - n * step,
-    missing = Math.ceil(step - empty) + 1;
-  const grow = Math.max(0, Math.min(FIT, Math.floor(empty) - 1)),
-    canShrink = missing <= Math.min(FIT, spare),
-    canGrow = n > 1 && (empty - grow) / (n - 1) <= SPREAD;
-  if (canShrink && (missing <= empty || !canGrow)) return { tile: width, fit: -missing };
-  if (canGrow) return { tile: width, fit: grow };
-  // Trop peu de colonnes pour répartir le reste : la taille la plus proche qui remplit la ligne.
-  const fill = (k) => (room - (k - 1) * gap) / k - 0.5;
-  const [tile] = [Math.max(1, n), n + 1].map(fill).sort((a, b) => Math.abs(Math.log(a / width)) - Math.abs(Math.log(b / width)));
-  return { tile, fit: 0 };
-}
-
 function renderNow() {
   cache = null;
   if (ui.nav.startsWith('folder:') && !S.folders.some((f) => `folder:${f.id}` === ui.nav)) ui.nav = 'library';
@@ -451,7 +403,7 @@ function renderNow() {
   keepFocus($('#main'), renderMain);
   keepFocus($('#spot'), renderSpot);
   keepFocus($('#detail'), renderDetail);
-  fitCards();
+  layoutPanels();
   renderSelection();
   backdrop();
   layoutSpot();
@@ -2073,6 +2025,8 @@ const TABS = {
           : { left: t('Left'), right: t('Right'), hidden: t('Hidden|menu') },
       ),
       S.settings.design !== 'cinema' && toggle('showHero', t('Last game banner')),
+      (S.settings.sidebarWidth || S.settings.detailWidth) &&
+        h('button', { 'data-key': 'reset-panels', onclick: resetPanels }, t('Reset the width of the side panels')),
       toggle('showClock', t('Clock')),
       toggle('animations', t('Animations')),
       toggle('startFullscreen', t('Start in full screen'), t('Press F11 to toggle at any time.')),
@@ -2459,6 +2413,7 @@ api.on((e) => {
       );
   }
 });
+$$('.grip').forEach(setupGrip);
 for (const b of $$('[data-icon]')) b.append(icon(b.dataset.icon), h('span.label', {}, b.title));
 $('#sidebar').addEventListener(
   'wheel',
@@ -2478,7 +2433,7 @@ $('#search').addEventListener('input', (e) => {
 });
 $('#main').addEventListener('scroll', layoutSpot, { passive: true });
 addEventListener('resize', () => {
-  fitCards();
+  layoutPanels();
   layoutSpot();
 });
 $('#btn-add').addEventListener('click', addMenu);

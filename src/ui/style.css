@@ -390,8 +390,16 @@ h3 {
 .sidebar-hidden #sidebar {
   display: none;
 }
+/* Panneaux de côté : largeur automatique, ou celle choisie à la souris (--…-user), toujours bornée par la fenêtre. */
+body {
+  --sidebar-auto: 252px;
+  --sidebar-w: clamp(190px, var(--sidebar-user, var(--sidebar-auto)), max(var(--sidebar-auto), min(420px, 26vw)));
+}
+body.d-verre {
+  --sidebar-auto: 232px;
+}
 #sidebar {
-  width: 252px;
+  width: var(--sidebar-w);
   flex: none;
   overflow-y: auto;
   padding: 6px 14px 28px;
@@ -927,15 +935,48 @@ h3 {
 /* La fiche s'élargit doucement avec la fenêtre. */
 body {
   --detail-min: 400px;
-  --detail-w: clamp(var(--detail-min), 278px + 9vw, 580px);
+  --detail-auto: min(278px + 9vw, 580px);
+  --detail-w: clamp(var(--detail-min), var(--detail-user, var(--detail-auto)), max(var(--detail-min), min(820px, 42vw)));
 }
 body.d-verre {
   --detail-min: 360px;
-  --detail-w: clamp(var(--detail-min), 238px + 9vw, 540px);
+  --detail-auto: min(238px + 9vw, 540px);
 }
 /* Le temps de mesurer les cartes comme si la fiche était fermée */
 #layout.measuring #detail {
   position: absolute;
+}
+.grip {
+  position: absolute;
+  z-index: 7;
+  width: 14px;
+  cursor: col-resize;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+.grip::after {
+  content: '';
+  width: 4px;
+  height: min(120px, 40%);
+  border-radius: 4px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.grip:is(:hover, :focus-visible, .dragging)::after {
+  opacity: 1;
+}
+.grip:focus-visible {
+  outline: none;
+}
+.grip.dragging::after {
+  height: 100%;
+}
+body.resizing,
+body.resizing * {
+  cursor: col-resize !important;
+  user-select: none;
 }
 #detail {
   /* --fit : petit ajustement pour que les cartes remplissent leur place (fitCards) */
@@ -1717,7 +1758,6 @@ dialog::backdrop {
 }
 .d-verre #sidebar {
   padding: 14px 12px 24px;
-  width: 232px;
 }
 .d-verre #main {
   padding: 24px 28px 50px;

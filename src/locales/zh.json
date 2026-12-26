@@ -456,5 +456,9 @@
   "Windows is opening its list of apps: choose {game}, then Uninstall.": "Windows 正在打开应用列表:选择 {game},然后点击“卸载”。",
   "Close {game} before uninstalling it.": "卸载前请先关闭 {game}。",
   "The uninstaller did not open. Try from the game’s launcher.": "卸载程序未能打开。请从游戏的启动器中尝试。",
-  "{game} was uninstalled.": "{game} 已卸载。"
+  "{game} was uninstalled.": "{game} 已卸载。",
+  "Drag to change the width. Double-click to go back to automatic.": "拖动以调整宽度。双击恢复自动宽度。",
+  "Width of the library panel": "库面板的宽度",
+  "Width of the game panel": "游戏面板的宽度",
+  "Reset the width of the side panels": "重置侧边面板的宽度"
 }

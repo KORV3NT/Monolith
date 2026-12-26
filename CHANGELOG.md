@@ -7,6 +7,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 ### Added
 
 - “Uninstall”, in the right-click menu and the details of each game. Monolith opens the uninstaller of the game's own launcher and never deletes anything itself. Once uninstalled, the game leaves the installed games on its own.
+- Drag the edge of the library or game panel to change its width. It is remembered, fits smaller windows by itself, and a double-click goes back to automatic.
 
 ### Changed
 

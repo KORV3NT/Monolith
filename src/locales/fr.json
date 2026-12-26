@@ -507,5 +507,9 @@
   "Windows is opening its list of apps: choose {game}, then Uninstall.": "Windows ouvre sa liste d’applications : choisis {game}, puis Désinstaller.",
   "Close {game} before uninstalling it.": "Ferme {game} avant de le désinstaller.",
   "The uninstaller did not open. Try from the game’s launcher.": "Le désinstalleur ne s’est pas ouvert. Essaie depuis le launcher du jeu.",
-  "{game} was uninstalled.": "{game} a été désinstallé."
+  "{game} was uninstalled.": "{game} a été désinstallé.",
+  "Drag to change the width. Double-click to go back to automatic.": "Glisse pour changer la largeur. Double-clique pour revenir à l’automatique.",
+  "Width of the library panel": "Largeur du panneau de la bibliothèque",
+  "Width of the game panel": "Largeur du panneau du jeu",
+  "Reset the width of the side panels": "Rétablir la largeur des panneaux de côté"
 }

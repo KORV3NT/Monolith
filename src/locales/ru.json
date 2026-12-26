@@ -541,5 +541,9 @@
   "Windows is opening its list of apps: choose {game}, then Uninstall.": "Windows открывает список приложений: выбери {game}, затем «Удалить».",
   "Close {game} before uninstalling it.": "Закрой {game}, прежде чем удалять.",
   "The uninstaller did not open. Try from the game’s launcher.": "Деинсталлятор не открылся. Попробуй через лаунчер игры.",
-  "{game} was uninstalled.": "{game}: удалено."
+  "{game} was uninstalled.": "{game}: удалено.",
+  "Drag to change the width. Double-click to go back to automatic.": "Потяни, чтобы изменить ширину. Двойной щелчок вернёт автоматическую.",
+  "Width of the library panel": "Ширина панели библиотеки",
+  "Width of the game panel": "Ширина панели игры",
+  "Reset the width of the side panels": "Сбросить ширину боковых панелей"
 }

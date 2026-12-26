@@ -23,6 +23,8 @@ const DEFAULT_SETTINGS = {
   showSource: true,
   hover: 'lift',
   sidebar: 'left',
+  sidebarWidth: null, // largeurs choisies à la souris ; null : automatique
+  detailWidth: null,
   showHero: true,
   showClock: false,
   foldersFirst: true,
