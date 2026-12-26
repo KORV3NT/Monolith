@@ -679,7 +679,8 @@ h3 {
 /* Grille */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-w), 100%), 1fr));
+  /* --tile : largeur figée pendant que la fiche est ouverte (fitCards) */
+  grid-template-columns: repeat(auto-fill, var(--tile, minmax(min(var(--card-w), 100%), 1fr)));
   gap: calc(var(--gap) + 6px) var(--gap);
 }
 .grid + .grid {
@@ -922,8 +923,22 @@ h3 {
 }
 
 /* Fiche */
+/* La fiche s'élargit doucement avec la fenêtre. */
+body {
+  --detail-min: 400px;
+  --detail-w: clamp(var(--detail-min), 278px + 9vw, 580px);
+}
+body.d-verre {
+  --detail-min: 360px;
+  --detail-w: clamp(var(--detail-min), 238px + 9vw, 540px);
+}
+/* Le temps de mesurer les cartes comme si la fiche était fermée */
+#layout.measuring #detail {
+  position: absolute;
+}
 #detail {
-  width: 400px;
+  /* --fit : petit ajustement pour que les cartes remplissent leur place (fitCards) */
+  width: calc(var(--detail-w) + var(--fit, 0px));
   flex: none;
   overflow-y: auto;
   background: var(--panel);
@@ -933,7 +948,7 @@ h3 {
 #detail .top {
   position: relative;
   flex: none;
-  height: 200px;
+  height: max(200px, min(var(--detail-w) * 0.55, 30vh));
   overflow: hidden;
 }
 #detail .top img {
@@ -1570,7 +1585,10 @@ dialog::backdrop {
   --side: 0px;
 }
 .d-cinema #layout:has(#detail:not([hidden])) {
-  --side: 416px;
+  --side: calc(var(--detail-w) + var(--fit, 0px) + 16px);
+}
+.d-cinema #layout.measuring {
+  --side: 0px !important;
 }
 .d-cinema #spot {
   display: block;
@@ -1670,7 +1688,7 @@ dialog::backdrop {
   box-shadow: 0 20px 70px #000b;
 }
 .d-cinema #detail .top {
-  height: 150px;
+  height: max(150px, min(var(--detail-w) * 0.375, 24vh));
 }
 .d-cinema .bar h1 {
   font-size: 22px;
@@ -1699,9 +1717,6 @@ dialog::backdrop {
 .d-verre #sidebar {
   padding: 14px 12px 24px;
   width: 232px;
-}
-.d-verre #detail {
-  width: 360px;
 }
 .d-verre #main {
   padding: 24px 28px 50px;

@@ -8,9 +8,13 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 - “Uninstall”, in the right-click menu and the details of each game. Monolith opens the uninstaller of the game's own launcher and never deletes anything itself. Once uninstalled, the game leaves the installed games on its own.
 
+### Changed
+
+- The details panel grows with the window in the Cinema and Glass designs.
+
 ### Fixed
 
-- Glass design: covers no longer shrink when a game's details are open, and the card width setting works at every size.
+- Opening a game's details no longer changes the size of the covers, and in the Glass design the card width setting works at every size.
 
 ## [1.1.0] - 2026-12-27
 

@@ -271,6 +271,7 @@ function applySettings() {
   document.body.className = `d-${DESIGNS[s.design] ? s.design : 'cinema'} hover-${s.hover} sidebar-${s.sidebar} ${s.animations ? 'anim' : ''}`;
   $('#custom-css').textContent = s.customCss;
   $('#clock').hidden = !s.showClock;
+  fitCards();
   backdrop();
 }
 function backdrop() {
@@ -393,6 +394,38 @@ function render() {
     renderNow();
   });
 }
+// Ouvrir la fiche ne change pas la taille des cartes : elles gardent la largeur exacte qu'elles ont fiche fermée.
+// La fiche, elle, s'élargit ou se resserre un peu pour ne pas laisser de vide à côté des cartes.
+const FIT = 60;
+let fitted = '';
+function fitCards() {
+  const main = $('#main'),
+    grid = $('.grid:not(.list)', main);
+  const open = grid && !isGalerie() && !$('#detail').hidden;
+  const { cardWidth, gap, design, sidebar } = S.settings;
+  const key = open ? [innerWidth, cardWidth, gap, design, sidebar, ui.nav, main.querySelectorAll('.card').length].join() : '';
+  if (key === fitted) return;
+  fitted = key;
+  const layout = $('#layout'),
+    detail = $('#detail'),
+    top = main.scrollTop;
+  main.style.removeProperty('--tile');
+  layout.style.removeProperty('--fit');
+  if (!open) return;
+  layout.classList.add('measuring');
+  const width = parseFloat(getComputedStyle(grid).gridTemplateColumns);
+  layout.classList.remove('measuring');
+  main.style.setProperty('--tile', `min(${width}px, 100%)`);
+  const step = width + gap,
+    empty = (grid.clientWidth + gap) % step,
+    missing = Math.ceil(step - empty) + 1,
+    spare = detail.offsetWidth - parseFloat(getComputedStyle(detail).getPropertyValue('--detail-min'));
+  // Une carte de plus si elle tient presque, sinon la place restante va à la fiche. Un pixel de marge pour les arrondis.
+  const fit = missing <= Math.min(FIT, spare) ? -missing : grid.clientWidth > width ? Math.max(0, Math.min(FIT, Math.floor(empty) - 1)) : 0;
+  layout.style.setProperty('--fit', `${fit}px`);
+  main.scrollTop = top;
+}
+
 function renderNow() {
   cache = null;
   if (ui.nav.startsWith('folder:') && !S.folders.some((f) => `folder:${f.id}` === ui.nav)) ui.nav = 'library';
@@ -401,6 +434,7 @@ function renderNow() {
   keepFocus($('#main'), renderMain);
   keepFocus($('#spot'), renderSpot);
   keepFocus($('#detail'), renderDetail);
+  fitCards();
   renderSelection();
   backdrop();
   layoutSpot();
@@ -2426,7 +2460,10 @@ $('#search').addEventListener('input', (e) => {
   render();
 });
 $('#main').addEventListener('scroll', layoutSpot, { passive: true });
-addEventListener('resize', () => layoutSpot());
+addEventListener('resize', () => {
+  fitCards();
+  layoutSpot();
+});
 $('#btn-add').addEventListener('click', addMenu);
 $('#btn-scan').addEventListener('click', () => api.scan());
 $('#btn-settings').addEventListener('click', () => {
