@@ -10,6 +10,7 @@ const { Store } = require('./store');
 const { Launcher, gameRunning } = require('./launcher');
 const { findArt, findMeta } = require('./art');
 const { shopLinks } = require('./shop');
+const { registered, uninstallPlan, runUninstaller, witness, isGone } = require('./uninstall');
 const { findUpdate, downloadSetup, PAGE } = require('./updater');
 const { readHistory, applyLauncher } = require('./history');
 const { prettyTitle, idFor } = require('./scanner');
@@ -275,6 +276,43 @@ async function refreshOwned(freshSteam) {
   data.owned = [...out.values()];
   data.ownedInfo = info;
   importHistory(true);
+}
+
+// ---------- Désinstallation ----------
+
+// Jeux dont la désinstallation est ouverte : on attend que leurs fichiers aient vraiment disparu.
+const leaving = new Map();
+let leavingTimer = null;
+function watchLeaving(game) {
+  const file = witness(game);
+  // Un dossier protégé par Windows paraît absent : le prochain scan fera foi.
+  if (!file || !fs.existsSync(file)) return;
+  leaving.set(game.id, { title: game.title, file, until: Date.now() + 2 * 36e5 });
+  leavingTimer ??= setInterval(checkLeaving, 4000);
+}
+function checkLeaving() {
+  let changed = false;
+  for (const [id, { title, file, until }] of leaving) {
+    const gone = isGone(file);
+    if (gone) {
+      // Ses réglages et son temps de jeu restent, au cas où il serait réinstallé.
+      for (const k of ['games', 'manual']) store.data[k] = store.data[k].filter((g) => g.id !== id);
+      send({ type: 'uninstalled', id, title });
+      changed = true;
+    }
+    if (gone || Date.now() > until) leaving.delete(id);
+  }
+  if (!leaving.size) {
+    clearInterval(leavingTimer);
+    leavingTimer = null;
+  }
+  if (!changed) return;
+  store.save();
+  pushState();
+  // Il rejoint les jeux possédés mais non installés.
+  refreshOwned()
+    .catch(() => {})
+    .then(() => fetchMissingArt());
 }
 
 // ---------- Scan ----------
@@ -703,6 +741,23 @@ const handlers = {
     } catch {
       return { error: t('The store page did not open. Try again.') };
     }
+  },
+  // Sans confirmation du launcher, renvoie { confirm } : l'interface demande, puis rappelle avec « agreed ».
+  async uninstall(id, agreed = false) {
+    const g = store.game(id);
+    if (!g || g.installUri) return {};
+    if (launcher.sessions.has(id)) return { error: t('Close {game} before uninstalling it.', { game: g.title }) };
+    const direct = uninstallPlan(g, []);
+    const plan = direct?.uri && !direct.kind ? direct : uninstallPlan(g, await registered().catch(() => []));
+    if (!plan) return { none: true };
+    if (!plan.sure && !agreed) return { confirm: true };
+    try {
+      await (plan.uri ? shell.openExternal(plan.uri) : runUninstaller(plan));
+    } catch {
+      return { error: t('The uninstaller did not open. Try from the game’s launcher.') };
+    }
+    watchLeaving(g);
+    return { kind: plan.kind || (plan.uri ? 'launcher' : 'program') };
   },
   async checkUpdate() {
     try {

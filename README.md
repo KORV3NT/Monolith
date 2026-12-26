@@ -25,6 +25,7 @@ Monolith finds your games from Steam, Epic Games, GOG, Battle.net, Xbox, Riot, U
 - **Playtime in one place.** Totals from Steam and GOG, recent sessions from Epic and Rockstar, and everything started from Monolith.
 - **Uninstalled games.** Your full Epic, GOG and Steam library, with an install button.
 - **Store pages.** One click opens a game’s page right in Steam, Epic Games, GOG, Xbox or Battle.net.
+- **Uninstall.** Opens the uninstaller of the game’s own launcher. Monolith never deletes your games itself.
 - **Organization.** Folders, subfolders, favorites, tags, eight sort orders and six groupings.
 - **Customization.** Three designs, eight palettes, fonts, backgrounds, covers, card formats and custom CSS.
 - **Six languages.** English, French, Spanish, German, Russian and Simplified Chinese, switchable at any time.

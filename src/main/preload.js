@@ -24,6 +24,7 @@ const METHODS = [
   'artFor',
   'install',
   'openShop',
+  'uninstall',
   'checkUpdate',
   'startUpdate',
   'openDownloadPage',

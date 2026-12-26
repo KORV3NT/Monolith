@@ -4,6 +4,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+### Added
+
+- “Uninstall”, in the right-click menu and the details of each game. Monolith opens the uninstaller of the game's own launcher and never deletes anything itself. Once uninstalled, the game leaves the installed games on its own.
+
 ## [1.1.0] - 2026-12-27
 
 Coming from 1.0.2 or earlier? Run the new installer over your current version: no need to uninstall, your settings are kept. From now on, Monolith updates itself.

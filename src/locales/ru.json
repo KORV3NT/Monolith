@@ -530,5 +530,16 @@
   "Updating…": "Обновление…",
   "The update will be installed when you close your game.": "Обновление установится, когда ты закроешь игру.",
   "What’s new in version {version}": "Что нового в версии {version}",
-  "Try again": "Попробовать снова"
+  "Try again": "Попробовать снова",
+  "Uninstall": "Удалить",
+  "Uninstall {game}?": "Удалить {game}?",
+  "Its files will be deleted from your drive by its own uninstaller.": "Его файлы удалит с диска его собственный деинсталлятор.",
+  "{game} has no uninstaller. To remove it, delete its folder.": "У {game} нет деинсталлятора. Чтобы убрать игру, удали её папку.",
+  "{launcher} is opening the uninstallation of {game}.": "{launcher} открывает удаление {game}.",
+  "The uninstaller of {game} is opening.": "Открывается деинсталлятор {game}.",
+  "{launcher} is opening the page of {game}: uninstall it from its options.": "{launcher} открывает страницу {game}: удали игру в её настройках.",
+  "Windows is opening its list of apps: choose {game}, then Uninstall.": "Windows открывает список приложений: выбери {game}, затем «Удалить».",
+  "Close {game} before uninstalling it.": "Закрой {game}, прежде чем удалять.",
+  "The uninstaller did not open. Try from the game’s launcher.": "Деинсталлятор не открылся. Попробуй через лаунчер игры.",
+  "{game} was uninstalled.": "{game}: удалено."
 }

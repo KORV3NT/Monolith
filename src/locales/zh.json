@@ -445,5 +445,16 @@
   "Updating…": "正在更新…",
   "The update will be installed when you close your game.": "关闭游戏后将安装更新。",
   "What’s new in version {version}": "版本 {version} 的新内容",
-  "Try again": "重试"
+  "Try again": "重试",
+  "Uninstall": "卸载",
+  "Uninstall {game}?": "卸载 {game}?",
+  "Its files will be deleted from your drive by its own uninstaller.": "其自带的卸载程序会从硬盘中删除它的文件。",
+  "{game} has no uninstaller. To remove it, delete its folder.": "{game} 没有卸载程序。若要移除,请删除其文件夹。",
+  "{launcher} is opening the uninstallation of {game}.": "{launcher} 正在打开 {game} 的卸载界面。",
+  "The uninstaller of {game} is opening.": "正在打开 {game} 的卸载程序。",
+  "{launcher} is opening the page of {game}: uninstall it from its options.": "{launcher} 正在打开 {game} 的页面:请在其选项中卸载。",
+  "Windows is opening its list of apps: choose {game}, then Uninstall.": "Windows 正在打开应用列表:选择 {game},然后点击“卸载”。",
+  "Close {game} before uninstalling it.": "卸载前请先关闭 {game}。",
+  "The uninstaller did not open. Try from the game’s launcher.": "卸载程序未能打开。请从游戏的启动器中尝试。",
+  "{game} was uninstalled.": "{game} 已卸载。"
 }

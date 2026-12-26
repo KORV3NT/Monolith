@@ -1179,6 +1179,7 @@ function renderDetail() {
         'div.row',
         {},
         !g.missing && h('button.quiet', { onclick: () => api.openFolder(g.id) }, t('Open location')),
+        !g.missing && h('button.quiet', { 'data-key': 'd-uninstall', onclick: () => uninstall(g) }, t('Uninstall')),
         h('button.quiet', { onclick: () => edit({ hidden: g.hidden ? null : true }) }, g.hidden ? t('Unhide') : t('Hide')),
         g.source === 'manual' && h('button.quiet', { onclick: () => removeManual(g) }, t('Remove')),
       ),
@@ -1332,6 +1333,31 @@ async function newFolder(parent, gameIds) {
     api.edit(gameIds, { folder: f.id });
     ui.selected.clear();
   }
+}
+async function uninstall(g, agreed) {
+  const launcher = SOURCES[g.source];
+  const r = await api.uninstall(g.id, agreed);
+  if (r?.confirm) {
+    const ok = await ask({
+      title: t('Uninstall {game}?', { game: g.title }),
+      text: t('Its files will be deleted from your drive by its own uninstaller.'),
+      ok: t('Uninstall'),
+    });
+    return ok ? uninstall(g, true) : undefined;
+  }
+  if (r?.error) return toast(r.error);
+  if (r?.none)
+    return toast(t('{game} has no uninstaller. To remove it, delete its folder.', { game: g.title }), {
+      label: t('Open location'),
+      run: () => api.openFolder(g.id),
+    });
+  const texts = {
+    launcher: t('{launcher} is opening the uninstallation of {game}.', { launcher, game: g.title }),
+    program: t('The uninstaller of {game} is opening.', { game: g.title }),
+    page: t('{launcher} is opening the page of {game}: uninstall it from its options.', { launcher, game: g.title }),
+    windows: t('Windows is opening its list of apps: choose {game}, then Uninstall.', { game: g.title }),
+  };
+  if (texts[r?.kind]) toast(texts[r.kind]);
 }
 async function removeManual(g) {
   if (
@@ -1504,6 +1530,7 @@ function gameMenu(e, g) {
     [t('Customize this game'), () => openDetail(g.id)],
     null,
     g.missing ? false : [t('Open location'), () => api.openFolder(g.id)],
+    g.missing ? false : [t('Uninstall'), () => uninstall(g)],
     [g.hidden ? t('Unhide') : t('Hide'), () => edit({ hidden: g.hidden ? null : true })],
     g.source === 'manual' ? [t('Remove from Monolith'), () => removeManual(g)] : false,
   ]);
@@ -2350,6 +2377,10 @@ api.on((e) => {
     else if (e.first) toast(t('{n} games found in {seconds} s.', { n: e.total, seconds: Math.round(e.ms / 1000) }));
     else if (e.added) toast(t('{n} new games found.', { n: e.added }));
     for (const x of e.errors) toast(x);
+  }
+  if (e.type === 'uninstalled') {
+    if (ui.detail === e.id) closeSheet();
+    toast(t('{game} was uninstalled.', { game: e.title }));
   }
   if (e.type === 'scan-error') {
     scanText(null);

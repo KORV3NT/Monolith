@@ -496,5 +496,16 @@
   "Updating…": "Actualizando…",
   "The update will be installed when you close your game.": "La actualización se instalará cuando cierres tu juego.",
   "What’s new in version {version}": "Novedades de la versión {version}",
-  "Try again": "Reintentar"
+  "Try again": "Reintentar",
+  "Uninstall": "Desinstalar",
+  "Uninstall {game}?": "¿Desinstalar {game}?",
+  "Its files will be deleted from your drive by its own uninstaller.": "Su propio desinstalador eliminará sus archivos del disco.",
+  "{game} has no uninstaller. To remove it, delete its folder.": "{game} no tiene desinstalador. Para quitarlo, elimina su carpeta.",
+  "{launcher} is opening the uninstallation of {game}.": "{launcher} está abriendo la desinstalación de {game}.",
+  "The uninstaller of {game} is opening.": "Se está abriendo el desinstalador de {game}.",
+  "{launcher} is opening the page of {game}: uninstall it from its options.": "{launcher} está abriendo la página de {game}: desinstálalo desde sus opciones.",
+  "Windows is opening its list of apps: choose {game}, then Uninstall.": "Windows está abriendo su lista de aplicaciones: elige {game} y luego Desinstalar.",
+  "Close {game} before uninstalling it.": "Cierra {game} antes de desinstalarlo.",
+  "The uninstaller did not open. Try from the game’s launcher.": "El desinstalador no se ha abierto. Inténtalo desde el launcher del juego.",
+  "{game} was uninstalled.": "{game} se ha desinstalado."
 }

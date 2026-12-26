@@ -25,6 +25,7 @@ Monolith retrouve les jeux de Steam, Epic Games, GOG, Battle.net, Xbox, Riot, Ub
 - **Temps de jeu réuni.** Le total de Steam et de GOG, les parties récentes d'Epic et de Rockstar, et tout ce qui est lancé depuis Monolith.
 - **Jeux non installés.** Ta bibliothèque Epic, GOG et Steam complète, avec un bouton pour installer.
 - **Pages de boutique.** Un clic ouvre la page d'un jeu directement dans Steam, Epic Games, GOG, Xbox ou Battle.net.
+- **Désinstallation.** Ouvre le désinstalleur prévu par le launcher du jeu. Monolith n'efface jamais tes jeux lui-même.
 - **Rangement.** Dossiers, sous-dossiers, favoris, tags, huit critères de tri et six regroupements.
 - **Personnalisation.** Trois designs, huit palettes, polices, images de fond, jaquettes, format des cartes et CSS libre.
 - **Six langues.** Anglais, français, espagnol, allemand, russe et chinois simplifié, modifiables à tout moment.
