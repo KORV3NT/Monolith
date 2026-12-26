@@ -4,6 +4,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-27
+
+Coming from 1.0.2 or earlier? Run the new installer over your current version: no need to uninstall, your settings are kept. From now on, Monolith updates itself.
+
 ### Added
 
 - Store page of each game, from its right-click menu or the bag button next to Play. It opens in the game's launcher, or in the browser if that launcher is not installed.
