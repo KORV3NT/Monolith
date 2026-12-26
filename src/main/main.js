@@ -7,7 +7,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { t, setLanguage, strings, LANGUAGES } = require('./i18n');
 const { Store } = require('./store');
-const { Launcher } = require('./launcher');
+const { Launcher, gameRunning } = require('./launcher');
 const { findArt, findMeta } = require('./art');
 const { shopLinks } = require('./shop');
 const { findUpdate, downloadSetup, PAGE } = require('./updater');
@@ -120,9 +120,9 @@ function buildTrayMenu() {
 // ---------- Mises à jour ----------
 
 const DAY = 864e5;
-// { version, notes, setup, phase, progress, error } ; phase : available, downloading, ready ou installing
+// { version, notes, setup, startup, phase, progress, error } ; phase : available, downloading, ready ou installing
 let update = null;
-let updateAbort = null,
+let downloading = false,
   setupFile = null,
   checkedAt = 0;
 let justUpdated = process.argv.includes('--updated');
@@ -134,28 +134,40 @@ function setUpdate(patch) {
   send({ type: 'update', update });
 }
 
-async function checkUpdate() {
-  if (updateAbort || setupFile) return update;
-  checkedAt = Date.now();
+// atStart : au démarrage, l'annonce s'affiche au centre, sauf si un jeu tourne ou si la réponse tarde trop.
+async function checkUpdate(atStart = false) {
+  if (downloading || setupFile) return update;
+  const asked = (checkedAt = Date.now());
   const found = await findUpdate(webFetch, app.getVersion());
-  if (updateAbort || setupFile) return update;
-  update = null;
   if (found && !installed()) found.setup = null;
-  setUpdate(found && { ...found, phase: 'available' });
+  const startup =
+    !!found?.setup && atStart && !(await gameRunning(store.data.games)) && Date.now() - asked < 8000 && !launcher.sessions.size;
+  if (downloading || setupFile) return update;
+  update = null;
+  setUpdate(found && { ...found, startup, phase: 'available' });
   return update;
 }
 
-// Une fois par jour au plus, et jamais avant la fin de l'assistant. Un échec reste silencieux.
-function autoCheck() {
+// Au démarrage puis une fois par jour, et jamais avant la fin de l'assistant. Un échec reste silencieux.
+function autoCheck(atStart) {
   const s = store.data.settings;
-  if (app.isPackaged && s.updates && s.setupDone && Date.now() - checkedAt > DAY) checkUpdate().catch(() => {});
+  if (app.isPackaged && s.updates && s.setupDone && Date.now() - checkedAt > DAY) checkUpdate(atStart).catch(() => {});
 }
 
 function installUpdate() {
+  // Reprend toute seule à la fermeture du jeu.
   if (launcher.sessions.size) return setUpdate({ phase: 'ready', error: null });
   setUpdate({ phase: 'installing', error: null });
-  // L'installateur attend la fermeture de Monolith, remplace ses fichiers, puis le rouvre.
-  const child = spawn(setupFile, ['--updated', '/S', '--force-run'], { cwd: path.dirname(setupFile), detached: true, stdio: 'ignore' });
+  const forAll = app
+    .getPath('exe')
+    .toLowerCase()
+    .startsWith(`${String(process.env.ProgramFiles).toLowerCase()}\\`);
+  // L'installateur attend la fermeture de Monolith, montre sa progression, puis le rouvre (voir build/installer.nsh).
+  const child = spawn(setupFile, ['--updated', forAll ? '/allusers' : '/currentuser'], {
+    cwd: path.dirname(setupFile),
+    detached: true,
+    stdio: 'ignore',
+  });
   child.once('spawn', () => {
     child.unref();
     quitting = true;
@@ -700,14 +712,12 @@ const handlers = {
     }
   },
   async startUpdate() {
-    if (!update?.setup || updateAbort) return;
-    if (setupFile) return installUpdate();
-    const abort = (updateAbort = new AbortController());
+    if (!update?.setup || downloading || setupFile) return;
+    downloading = true;
     setUpdate({ phase: 'downloading', progress: 0, error: null });
     let shown = 0;
     try {
       setupFile = await downloadSetup(webFetch, update, updateDir(), {
-        signal: abort.signal,
         onProgress(p) {
           if (p - shown < 0.01) return;
           shown = p;
@@ -715,13 +725,11 @@ const handlers = {
         },
       });
     } catch (e) {
-      setUpdate({ phase: 'available', error: abort.signal.aborted ? null : e.message });
-    } finally {
-      updateAbort = null;
+      setUpdate({ phase: 'available', error: e.message });
     }
+    downloading = false;
     if (setupFile) installUpdate();
   },
-  cancelUpdate: () => updateAbort?.abort(),
   openDownloadPage: () => shell.openExternal(PAGE),
   setLanguage(code) {
     if (!LANGUAGES[code]) return;
@@ -787,6 +795,7 @@ else {
         }
         send(e);
         pushState();
+        if (e.type === 'ended' && update?.phase === 'ready') installUpdate();
       },
     });
     for (const [name, fn] of Object.entries(handlers)) ipcMain.handle(name, (_e, ...a) => fn(...a));
@@ -798,12 +807,12 @@ else {
     buildTrayMenu();
     win.webContents.once('did-finish-load', () => {
       if (store.data.settings.scanOnStart || !store.data.lastScan) startScan();
-      autoCheck();
-      setInterval(autoCheck, DAY / 24);
+      autoCheck(true);
+      setInterval(() => autoCheck(), DAY / 24);
       // L'installateur de la mise à jour précédente ; il peut encore être en train de se terminer.
       setTimeout(() => {
         justUpdated = false;
-        if (!updateAbort && !setupFile) fsp.rm(updateDir(), { recursive: true, force: true }).catch(() => {});
+        if (!downloading && !setupFile) fsp.rm(updateDir(), { recursive: true, force: true }).catch(() => {});
       }, 30000);
     });
   });

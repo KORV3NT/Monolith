@@ -66,10 +66,9 @@ test('télécharge, vérifie et range l’installateur', async () => {
   assert.equal(seen.at(-1), 1);
 });
 
-test('un téléchargement modifié, tronqué, trop long, refusé ou annulé ne laisse aucun fichier', async () => {
+test('un téléchargement modifié, tronqué, trop long, refusé, coupé ou bloqué ne laisse aucun fichier', async () => {
   const altered = Buffer.from(CONTENT);
   altered[10] ^= 1;
-  const stopped = new AbortController();
   const endless = () =>
     new Response(
       new ReadableStream({ start: (c) => (c.enqueue(CONTENT.subarray(0, 100)), setTimeout(() => c.error(new Error('annulé')), 20)) }),
@@ -81,9 +80,11 @@ test('un téléchargement modifié, tronqué, trop long, refusé ou annulé ne l
     async () => new Response('absent', { status: 404 }),
     async () => Promise.reject(new Error('hors ligne')),
     async () => endless(),
+    async () => new Response(new ReadableStream({ start: (c) => c.enqueue(CONTENT.subarray(0, 100)) })),
+    (_url, { signal }) => new Promise((_ok, no) => signal.addEventListener('abort', no)),
   ]) {
     const dir = temp();
-    await assert.rejects(downloadSetup(fetch, update, dir, { signal: stopped.signal }));
+    await assert.rejects(downloadSetup(fetch, update, dir, { patience: 60 }));
     assert.equal(fs.existsSync(dir), false);
   }
 });

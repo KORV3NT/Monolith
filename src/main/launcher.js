@@ -224,4 +224,16 @@ class Launcher {
   }
 }
 
-module.exports = { Launcher, splitArgs, chooseMode, steamReconnects };
+// Un jeu de la bibliothèque tourne-t-il déjà, même lancé sans Monolith ? Les launchers et les outils ne comptent pas.
+async function gameRunning(games) {
+  const names = new Set(
+    games
+      .filter((g) => g.kind !== 'tool' && g.source !== 'riot' && !g.official)
+      .flatMap((g) => [...(g.procNames || []), g.exe && path.basename(g.exe, path.extname(g.exe))])
+      .filter((n) => n && !RELAY.test(n) && !COMMON.test(n))
+      .map((n) => n.toLowerCase()),
+  );
+  return ((await processes()) || []).some((p) => names.has(p.name));
+}
+
+module.exports = { Launcher, gameRunning, splitArgs, chooseMode, steamReconnects };

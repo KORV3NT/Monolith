@@ -60,29 +60,40 @@ async function findUpdate(fetch, current) {
 }
 
 // Enregistre l'installateur dans « dir » et renvoie son chemin. Un fichier incomplet ou modifié n'y reste jamais.
-async function downloadSetup(fetch, { version, setup }, dir, { onProgress = () => {}, signal } = {}) {
+async function downloadSetup(fetch, { version, setup }, dir, { onProgress = () => {}, patience = 30000 } = {}) {
   const partial = path.join(dir, 'download.part'),
     file = path.join(dir, `Monolith-Setup-${version}.exe`);
   const hash = crypto.createHash('sha256');
   let received = 0;
+  // Connexion figée : au bout de « patience » sans rien recevoir, on abandonne.
+  const stalled = new AbortController(),
+    timer = setTimeout(() => stalled.abort(), patience),
+    giveUp = new Promise((_resolve, reject) => stalled.signal.addEventListener('abort', () => reject(new Error('figé'))));
+  giveUp.catch(() => {});
   try {
     await fsp.rm(dir, { recursive: true, force: true });
     await fsp.mkdir(dir, { recursive: true });
-    const r = await fetch(setup.url, { signal });
+    const r = await Promise.race([fetch(setup.url, { signal: stalled.signal }), giveUp]);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const reader = r.body.getReader();
     await pipeline(async function* () {
-      for await (const chunk of r.body) {
-        received += chunk.length;
-        if (received > setup.size) return;
-        hash.update(chunk);
-        onProgress(received / setup.size);
-        yield chunk;
+      while (received <= setup.size) {
+        const { done, value } = await Promise.race([reader.read(), giveUp]);
+        if (done) return;
+        timer.refresh();
+        received += value.length;
+        hash.update(value);
+        onProgress(Math.min(1, received / setup.size));
+        yield value;
       }
     }, fs.createWriteStream(partial));
+    reader.cancel().catch(() => {});
     if (received < setup.size) throw new Error('incomplet');
   } catch {
     await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
     throw new Error(t('The download was interrupted. Check your internet connection and try again.'));
+  } finally {
+    clearTimeout(timer);
   }
   if (received === setup.size && hash.digest('hex') === setup.sha256) {
     await fsp.rename(partial, file);

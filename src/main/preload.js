@@ -26,7 +26,6 @@ const METHODS = [
   'openShop',
   'checkUpdate',
   'startUpdate',
-  'cancelUpdate',
   'openDownloadPage',
   'setSteamKey',
   'removeSteamKey',

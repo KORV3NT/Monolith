@@ -7,7 +7,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 ### Added
 
 - Store page of each game, from its right-click menu or the bag button next to Play. It opens in the game's launcher, or in the browser if that launcher is not installed.
-- Built-in updates: Monolith tells you when a new version is out, shows what changed, then downloads, checks and installs it in one click. The portable version opens the download page. You can turn the check off in Settings > Updates.
+- Built-in updates: at startup, Monolith tells you when a new version is out, then downloads, checks and installs it in one click, with a progress bar. If Monolith is already open or a game is running, a small message appears instead. The portable version opens the download page. You can turn the check off in Settings > Updates.
 
 ## [1.0.2] - 2026-12-26
 

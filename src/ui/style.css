@@ -1240,16 +1240,55 @@ h3 {
 #toasts {
   align-items: flex-end;
 }
-#update {
-  padding: 20px 22px 22px;
+#update,
+#update-popup .update {
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--surface);
+}
+#update {
+  padding: 18px 20px 20px;
   box-shadow: 0 14px 44px #0007;
+}
+#update-popup {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: grid;
+  place-items: center;
+  background: #05070ccc;
+}
+.anim #update-popup {
+  animation: fade 0.16s ease-out;
+}
+/* Fermer et réduire la fenêtre reste possible. */
+body:has(#update-popup:not([hidden])) .win {
+  position: relative;
+  z-index: 66;
+  color: #fff;
+}
+#update-popup .update {
+  width: min(420px, 86vw);
+  padding: 36px;
+  gap: 26px;
+  text-align: center;
+  box-shadow: 0 24px 80px #0009;
+}
+#update-popup .head {
+  justify-content: center;
+}
+#update-popup b {
+  font-size: 24px;
 }
 .update {
   display: grid;
-  gap: 14px;
+  gap: 16px;
+}
+.update .head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 .update b {
   font-size: 17px;
@@ -1261,16 +1300,9 @@ h3 {
 .update ul {
   display: grid;
   gap: 6px;
-  max-height: 180px;
-  margin-top: 10px;
+  max-height: 260px;
   padding-left: 20px;
   overflow: auto;
-}
-.update summary {
-  cursor: pointer;
-}
-.update .row {
-  flex-wrap: wrap;
 }
 .toast {
   background: var(--surface);

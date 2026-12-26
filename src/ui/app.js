@@ -2171,6 +2171,7 @@ function drawSettings() {
 // ---------- Clavier et manette ----------
 
 function moveFocus(dx, dy) {
+  if (updateOpen()) return;
   if (setupOpen()) {
     const b = $$('button, input, select', $('#setup')).filter((x) => x.offsetParent);
     return b[Math.max(0, Math.min(b.length - 1, b.indexOf(document.activeElement) + (dx || dy)))]?.focus();
@@ -2194,6 +2195,7 @@ function moveFocus(dx, dy) {
     ?.c.focus();
 }
 function back() {
+  if (updateOpen()) return;
   if (closeSortPanel()) return;
   if (!$('#menu').hidden) $('#menu').hidden = true;
   else if ($('dialog[open]')) $('dialog[open]').close();
@@ -2204,6 +2206,7 @@ function back() {
   else if (ui.q || ui.nav !== 'library') go('library');
 }
 addEventListener('keydown', (e) => {
+  if (updateOpen()) return;
   if (e.ctrlKey && e.key.toLowerCase() === 'f' && !setupOpen()) {
     e.preventDefault();
     return $('#search').focus();
@@ -2274,7 +2277,8 @@ addEventListener('gamepadconnected', () => {
 // ---------- Glisser-déposer depuis Windows ----------
 
 // Seuls les vrais fichiers venus de Windows comptent, pas les jeux qu'on déplace dans Monolith.
-const isFiles = (e) => !setupOpen() && e.dataTransfer?.types.includes('Files') && !e.dataTransfer.types.includes('monolith');
+const isFiles = (e) =>
+  !updateOpen() && !setupOpen() && e.dataTransfer?.types.includes('Files') && !e.dataTransfer.types.includes('monolith');
 let zoneTimer;
 const hideZone = () => {
   clearTimeout(zoneTimer);
