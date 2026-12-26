@@ -395,8 +395,9 @@ function render() {
   });
 }
 // Ouvrir la fiche ne change pas la taille des cartes : elles gardent la largeur exacte qu'elles ont fiche fermée.
-// La fiche, elle, s'élargit ou se resserre un peu pour ne pas laisser de vide à côté des cartes.
-const FIT = 60;
+// Pour ne jamais laisser de vide à côté d'elles, la fiche s'ajuste un peu (FIT), puis l'espace entre les cartes (SPREAD).
+const FIT = 90,
+  SPREAD = 24;
 let fitted = '';
 function fitCards() {
   const main = $('#main'),
@@ -415,15 +416,31 @@ function fitCards() {
   layout.classList.add('measuring');
   const width = parseFloat(getComputedStyle(grid).gridTemplateColumns);
   layout.classList.remove('measuring');
-  main.style.setProperty('--tile', `min(${width}px, 100%)`);
-  const step = width + gap,
-    empty = (grid.clientWidth + gap) % step,
-    missing = Math.ceil(step - empty) + 1,
-    spare = detail.offsetWidth - parseFloat(getComputedStyle(detail).getPropertyValue('--detail-min'));
-  // Une carte de plus si elle tient presque, sinon la place restante va à la fiche. Un pixel de marge pour les arrondis.
-  const fit = missing <= Math.min(FIT, spare) ? -missing : grid.clientWidth > width ? Math.max(0, Math.min(FIT, Math.floor(empty) - 1)) : 0;
+  const { tile, fit } = fitColumns({
+    width,
+    gap,
+    room: grid.getBoundingClientRect().width,
+    spare: detail.offsetWidth - parseFloat(getComputedStyle(detail).getPropertyValue('--detail-min')),
+  });
+  main.style.setProperty('--tile', `min(${tile}px, 100%)`);
   layout.style.setProperty('--fit', `${fit}px`);
   main.scrollTop = top;
+}
+// width : largeur voulue ; room : place disponible ; spare : ce que la fiche peut céder. Un pixel de marge pour les arrondis.
+function fitColumns({ width, gap, room, spare }) {
+  const step = width + gap,
+    n = Math.floor((room + gap) / step),
+    empty = room + gap - n * step,
+    missing = Math.ceil(step - empty) + 1;
+  const grow = Math.max(0, Math.min(FIT, Math.floor(empty) - 1)),
+    canShrink = missing <= Math.min(FIT, spare),
+    canGrow = n > 1 && (empty - grow) / (n - 1) <= SPREAD;
+  if (canShrink && (missing <= empty || !canGrow)) return { tile: width, fit: -missing };
+  if (canGrow) return { tile: width, fit: grow };
+  // Trop peu de colonnes pour répartir le reste : la taille la plus proche qui remplit la ligne.
+  const fill = (k) => (room - (k - 1) * gap) / k - 0.5;
+  const [tile] = [Math.max(1, n), n + 1].map(fill).sort((a, b) => Math.abs(Math.log(a / width)) - Math.abs(Math.log(b / width)));
+  return { tile, fit: 0 };
 }
 
 function renderNow() {

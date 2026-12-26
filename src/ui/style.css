@@ -679,7 +679,8 @@ h3 {
 /* Grille */
 .grid {
   display: grid;
-  /* --tile : largeur figée pendant que la fiche est ouverte (fitCards) */
+  /* --tile : largeur figée pendant que la fiche est ouverte (fitCards) ; le reste va entre les colonnes */
+  justify-content: space-between;
   grid-template-columns: repeat(auto-fill, var(--tile, minmax(min(var(--card-w), 100%), 1fr)));
   gap: calc(var(--gap) + 6px) var(--gap);
 }
