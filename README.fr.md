@@ -24,6 +24,7 @@ Monolith retrouve les jeux de Steam, Epic Games, GOG, Battle.net, Xbox, Riot, Ub
 - **Lancement direct.** Le jeu démarre sans passer par son launcher quand c'est possible, et par lui quand il est nécessaire pour te connecter.
 - **Temps de jeu réuni.** Le total de Steam et de GOG, les parties récentes d'Epic et de Rockstar, et tout ce qui est lancé depuis Monolith.
 - **Jeux non installés.** Ta bibliothèque Epic, GOG et Steam complète, avec un bouton pour installer.
+- **Pages de boutique.** Un clic ouvre la page d'un jeu directement dans Steam, Epic Games, GOG, Xbox ou Battle.net.
 - **Rangement.** Dossiers, sous-dossiers, favoris, tags, huit critères de tri et six regroupements.
 - **Personnalisation.** Trois designs, huit palettes, polices, images de fond, jaquettes, format des cartes et CSS libre.
 - **Six langues.** Anglais, français, espagnol, allemand, russe et chinois simplifié, modifiables à tout moment.
@@ -47,6 +48,7 @@ Une archive `Monolith-Portable-x.y.z.zip` est aussi disponible, à extraire enti
 - Aucun compte, aucun mot de passe, aucune statistique d'utilisation.
 - Tes données restent dans `%APPDATA%\Monolith`.
 - Pour les images, les genres, les dates et les notes, Monolith envoie le nom ou l'identifiant de tes jeux à Steam, Epic et GOG. Rien ne part avant la fin de l'assistant, et l'option se désactive.
+- Ouvrir une page de boutique peut envoyer le nom ou l'identifiant du jeu à sa boutique, ou à Steam pour les jeux sans launcher. Cela n'arrive que si tu cliques.
 - La clé Steam est facultative. Elle est chiffrée par Windows et n'est transmise qu'à Steam.
 
 ## Limites connues
