@@ -2061,6 +2061,7 @@ const TABS = {
     ],
   ],
   language: [t('Language'), () => [languageButtons(), h('p.path', {}, t('The change is immediate. Your games and settings are kept.'))]],
+  updates: [t('Updates'), updateSettings],
   advanced: [
     t('Advanced'),
     () => [
@@ -2315,6 +2316,10 @@ api.on((e) => {
     applySettings();
     render();
   }
+  if (e.type === 'update') {
+    S.update = e.update;
+    showUpdate();
+  }
   if (e.type === 'art') {
     const g = [...S.games, ...S.manual, ...S.owned].find((x) => x.id === e.id);
     if (g) {
@@ -2411,6 +2416,8 @@ api.state().then((s) => {
   S = s;
   applySettings();
   renderNow();
+  showUpdate();
+  if (S.justUpdated && !resume.colors) toast(t('Monolith was updated to version {version}.', { version: S.version }));
   // Retour d'un changement de langue : on rouvre ce qui l'était.
   if (resume.nav && resume.nav !== ui.nav) go(resume.nav);
   if (!S.settings.setupDone || Number.isInteger(resume.step)) openSetup(resume.step || 0);

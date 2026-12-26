@@ -43,12 +43,15 @@ The installer is not signed, so Windows may show "Windows protected your PC". Cl
 
 A `Monolith-Portable-x.y.z.zip` archive is also available. Extract it completely before running `Monolith.exe`.
 
+After that, Monolith tells you when a new version is out and installs it in one click, never without asking. Up to version 1.0.2, run the new installer over the old version instead: no need to uninstall, your settings are kept. The portable version opens the download page.
+
 ## Privacy
 
 - No account, no password, no usage statistics.
 - Your data stays in `%APPDATA%\Monolith`.
 - To get images, genres, dates and scores, Monolith sends the name or ID of your games to Steam, Epic and GOG. Nothing is sent before the setup guide is finished, and you can turn it off.
 - Opening a store page may look up the game’s name or ID on its store, or on Steam for games without a launcher. This only happens when you click.
+- Once a day, Monolith asks GitHub whether a new version exists. You can turn it off in **Settings > Updates**.
 - The Steam key is optional. It is encrypted by Windows and only ever sent to Steam.
 
 ## Known limits

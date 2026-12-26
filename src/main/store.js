@@ -49,6 +49,8 @@ const DEFAULT_SETTINGS = {
   removable: false,
   scanPaths: [],
   excluded: [],
+  updates: true,
+  skippedUpdate: null, // version annoncée puis remise à plus tard
   setupDone: false,
 };
 const EMPTY = {

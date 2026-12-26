@@ -1,6 +1,7 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, net, safeStorage } = require('electron');
 const { Worker } = require('node:worker_threads');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
@@ -9,6 +10,7 @@ const { Store } = require('./store');
 const { Launcher } = require('./launcher');
 const { findArt, findMeta } = require('./art');
 const { shopLinks } = require('./shop');
+const { findUpdate, downloadSetup, PAGE } = require('./updater');
 const { readHistory, applyLauncher } = require('./history');
 const { prettyTitle, idFor } = require('./scanner');
 const { pickExe, norm } = require('./exe-picker');
@@ -38,6 +40,8 @@ const state = () => ({
   running: [...launcher.sessions.keys()],
   scanning: !!scanWorker,
   version: app.getVersion(),
+  update,
+  justUpdated,
 });
 const pushState = () => send({ type: 'state', state: state() });
 
@@ -111,6 +115,56 @@ function buildTrayMenu() {
       },
     ]),
   );
+}
+
+// ---------- Mises à jour ----------
+
+const DAY = 864e5;
+// { version, notes, setup, phase, progress, error } ; phase : available, downloading, ready ou installing
+let update = null;
+let updateAbort = null,
+  setupFile = null,
+  checkedAt = 0;
+let justUpdated = process.argv.includes('--updated');
+const updateDir = () => path.join(store.dir, 'update');
+// Seule une version installée peut se remplacer elle-même : la version portable renvoie à la page de téléchargement.
+const installed = () => app.isPackaged && fs.existsSync(path.join(path.dirname(app.getPath('exe')), 'Uninstall Monolith.exe'));
+function setUpdate(patch) {
+  update = patch && { ...update, ...patch };
+  send({ type: 'update', update });
+}
+
+async function checkUpdate() {
+  if (updateAbort || setupFile) return update;
+  checkedAt = Date.now();
+  const found = await findUpdate(webFetch, app.getVersion());
+  if (updateAbort || setupFile) return update;
+  update = null;
+  if (found && !installed()) found.setup = null;
+  setUpdate(found && { ...found, phase: 'available' });
+  return update;
+}
+
+// Une fois par jour au plus, et jamais avant la fin de l'assistant. Un échec reste silencieux.
+function autoCheck() {
+  const s = store.data.settings;
+  if (app.isPackaged && s.updates && s.setupDone && Date.now() - checkedAt > DAY) checkUpdate().catch(() => {});
+}
+
+function installUpdate() {
+  if (launcher.sessions.size) return setUpdate({ phase: 'ready', error: null });
+  setUpdate({ phase: 'installing', error: null });
+  // L'installateur attend la fermeture de Monolith, remplace ses fichiers, puis le rouvre.
+  const child = spawn(setupFile, ['--updated', '/S', '--force-run'], { cwd: path.dirname(setupFile), detached: true, stdio: 'ignore' });
+  child.once('spawn', () => {
+    child.unref();
+    quitting = true;
+    app.quit();
+  });
+  child.once('error', () => {
+    setupFile = null;
+    setUpdate({ phase: 'available', error: t('Windows refused to start the installer. Try again, or download it yourself.') });
+  });
 }
 
 // ---------- Temps de jeu des lanceurs ----------
@@ -289,7 +343,6 @@ function startScan() {
   send({ type: 'scan-start' });
 }
 
-const DAY = 864e5;
 const ART_VERSION = 3; // à augmenter pour relancer la recherche d'images de tous les jeux
 
 function mergeArt(previous = {}, fresh = {}) {
@@ -512,6 +565,7 @@ const handlers = {
     Object.assign(store.data.settings, patch);
     store.save();
     const system = ['autostart', 'shortcut'].some((k) => k in patch);
+    if (patch.updates || patch.setupDone) autoCheck();
     if (patch.onlineArt || patch.setupDone) {
       fetchMissingArt();
       fetchMeta();
@@ -638,6 +692,37 @@ const handlers = {
       return { error: t('The store page did not open. Try again.') };
     }
   },
+  async checkUpdate() {
+    try {
+      return { update: await checkUpdate() };
+    } catch (e) {
+      return { error: e.message };
+    }
+  },
+  async startUpdate() {
+    if (!update?.setup || updateAbort) return;
+    if (setupFile) return installUpdate();
+    const abort = (updateAbort = new AbortController());
+    setUpdate({ phase: 'downloading', progress: 0, error: null });
+    let shown = 0;
+    try {
+      setupFile = await downloadSetup(webFetch, update, updateDir(), {
+        signal: abort.signal,
+        onProgress(p) {
+          if (p - shown < 0.01) return;
+          shown = p;
+          setUpdate({ progress: p });
+        },
+      });
+    } catch (e) {
+      setUpdate({ phase: 'available', error: abort.signal.aborted ? null : e.message });
+    } finally {
+      updateAbort = null;
+    }
+    if (setupFile) installUpdate();
+  },
+  cancelUpdate: () => updateAbort?.abort(),
+  openDownloadPage: () => shell.openExternal(PAGE),
   setLanguage(code) {
     if (!LANGUAGES[code]) return;
     store.data.settings.language = code;
@@ -713,6 +798,13 @@ else {
     buildTrayMenu();
     win.webContents.once('did-finish-load', () => {
       if (store.data.settings.scanOnStart || !store.data.lastScan) startScan();
+      autoCheck();
+      setInterval(autoCheck, DAY / 24);
+      // L'installateur de la mise à jour précédente ; il peut encore être en train de se terminer.
+      setTimeout(() => {
+        justUpdated = false;
+        if (!updateAbort && !setupFile) fsp.rm(updateDir(), { recursive: true, force: true }).catch(() => {});
+      }, 30000);
     });
   });
   app.on('before-quit', () => {

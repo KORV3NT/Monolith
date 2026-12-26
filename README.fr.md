@@ -43,12 +43,15 @@ L'installeur n'est pas signé : Windows peut afficher « Windows a protégé vot
 
 Une archive `Monolith-Portable-x.y.z.zip` est aussi disponible, à extraire entièrement avant de lancer `Monolith.exe`.
 
+Ensuite, Monolith te prévient quand une nouvelle version sort et l'installe en un clic, jamais sans ton accord. Jusqu'à la version 1.0.2, lance plutôt le nouvel installeur par-dessus l'ancienne version : inutile de désinstaller, tes réglages sont gardés. La version portable ouvre la page de téléchargement.
+
 ## Vie privée
 
 - Aucun compte, aucun mot de passe, aucune statistique d'utilisation.
 - Tes données restent dans `%APPDATA%\Monolith`.
 - Pour les images, les genres, les dates et les notes, Monolith envoie le nom ou l'identifiant de tes jeux à Steam, Epic et GOG. Rien ne part avant la fin de l'assistant, et l'option se désactive.
 - Ouvrir une page de boutique peut envoyer le nom ou l'identifiant du jeu à sa boutique, ou à Steam pour les jeux sans launcher. Cela n'arrive que si tu cliques.
+- Une fois par jour, Monolith demande à GitHub si une nouvelle version existe. L'option se désactive dans **Réglages > Mises à jour**.
 - La clé Steam est facultative. Elle est chiffrée par Windows et n'est transmise qu'à Steam.
 
 ## Limites connues

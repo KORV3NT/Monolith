@@ -1219,15 +1219,58 @@ h3 {
     transform: translateX(250%);
   }
 }
+#corner,
 #toasts {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+#corner {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
   z-index: 60;
-  max-width: 420px;
+  width: min(400px, calc(100vw - 48px));
+  pointer-events: none;
+}
+#corner > * > *,
+#update {
+  pointer-events: auto;
+}
+#toasts {
+  align-items: flex-end;
+}
+#update {
+  padding: 20px 22px 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 14px 44px #0007;
+}
+.update {
+  display: grid;
+  gap: 14px;
+}
+.update b {
+  font-size: 17px;
+}
+.update p,
+.update ul {
+  margin: 0;
+}
+.update ul {
+  display: grid;
+  gap: 6px;
+  max-height: 180px;
+  margin-top: 10px;
+  padding-left: 20px;
+  overflow: auto;
+}
+.update summary {
+  cursor: pointer;
+}
+.update .row {
+  flex-wrap: wrap;
 }
 .toast {
   background: var(--surface);
@@ -1235,6 +1278,13 @@ h3 {
   box-shadow: 0 14px 44px #0007;
   padding: 15px 19px;
   border-radius: var(--r-ctl);
+}
+.progress i[style] {
+  width: 100%;
+  transform: scaleX(var(--p));
+  transform-origin: left;
+  transition: transform 0.2s;
+  animation: none;
 }
 .toast button {
   margin-top: 12px;
