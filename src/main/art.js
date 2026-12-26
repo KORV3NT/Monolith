@@ -125,4 +125,4 @@ async function findMeta(fetch, game) {
     : {};
 }
 
-module.exports = { findArt, findMeta, releaseOf };
+module.exports = { findArt, findMeta, releaseOf, steamSearch };

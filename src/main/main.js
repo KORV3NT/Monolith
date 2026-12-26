@@ -8,6 +8,7 @@ const { t, setLanguage, strings, LANGUAGES } = require('./i18n');
 const { Store } = require('./store');
 const { Launcher } = require('./launcher');
 const { findArt, findMeta } = require('./art');
+const { shopLinks } = require('./shop');
 const { readHistory, applyLauncher } = require('./history');
 const { prettyTitle, idFor } = require('./scanner');
 const { pickExe, norm } = require('./exe-picker');
@@ -622,6 +623,19 @@ const handlers = {
       return {};
     } catch {
       return { error: t('The launcher did not open. Check that it is installed.') };
+    }
+  },
+  // Dans le launcher du jeu s'il est installé, sinon dans le navigateur.
+  async openShop(id) {
+    const g = store.game(id);
+    if (!g) return {};
+    const { app: inApp, web, kind = 'page' } = await shopLinks(g, { fetch: (u, o) => net.fetch(u, o) });
+    const hasApp = !!inApp && !!app.getApplicationNameForProtocol(inApp);
+    try {
+      await shell.openExternal(hasApp ? inApp : web);
+      return { kind, inApp: hasApp };
+    } catch {
+      return { error: t('The store page did not open. Try again.') };
     }
   },
   setLanguage(code) {

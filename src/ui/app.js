@@ -909,6 +909,7 @@ function renderSpot() {
           () => api.edit([g.id], { favorite: g.favorite ? null : true }),
           { cls: '.big', 'data-key': 's-fav', 'aria-pressed': String(!!g.favorite) },
         ),
+        shopButton(g, 's-shop'),
         iconButton('sliders', ui.sheet ? t('Close details') : t('Show details'), () => (ui.sheet ? closeSheet() : openDetail(g.id)), {
           cls: '.big',
           'data-key': 's-set',
@@ -1021,6 +1022,7 @@ function renderDetail() {
           () => edit({ favorite: g.favorite ? null : true }),
           { cls: '.big', 'data-key': 'd-fav', 'aria-pressed': String(!!g.favorite) },
         ),
+        shopButton(g, 'd-shop'),
       ),
       g.missing &&
         h(
@@ -1268,6 +1270,24 @@ function clickCard(e, id) {
 }
 let clickTimer;
 const hasLauncher = (g) => !!(g.uri || g.bnet);
+
+// Boutique où se trouve le jeu ; ceux qui n'en ont pas sont cherchés sur Steam. Null : jeu distribué par son seul éditeur.
+const shopOf = (g) =>
+  ['riot', 'autre'].includes(g.source) ? null : ['disk', 'manual', 'rockstar'].includes(g.source) ? SOURCES.steam : SOURCES[g.source];
+const shopLabel = (g) => (shopOf(g) ? t('View in the {store} store', { store: shopOf(g) }) : t('View the official website'));
+const shopButton = (g, key) => iconButton('bag', shopLabel(g), () => openShop(g), { cls: '.big', 'data-key': key });
+async function openShop(g) {
+  const store = shopOf(g);
+  const r = await api.openShop(g.id);
+  if (r?.error) return toast(r.error);
+  if (r?.kind === 'search') return toast(t('No exact page for {game}: the {store} search is opening.', { game: g.title, store }));
+  if (r?.kind === 'home') return toast(t('{store} cannot open a game’s page directly: its store is opening.', { store }));
+  toast(
+    r?.inApp
+      ? t('{store} is opening the page of {game}.', { store, game: g.title })
+      : t('The page of {game} is opening in your browser.', { game: g.title }),
+  );
+}
 async function launch(id, mode) {
   clearTimeout(clickTimer);
   const g = byId(id);
@@ -1476,6 +1496,7 @@ function gameMenu(e, g) {
   menu(e, [
     [g.missing ? t('Install with {launcher}', { launcher: SOURCES[g.source] }) : t('Play'), () => launch(g.id)],
     hasLauncher(g) ? [t('Launch with {launcher}', { launcher: SOURCES[g.source] }), () => launch(g.id, 'launcher')] : false,
+    [shopLabel(g), () => openShop(g)],
     null,
     g.review ? [t('This is a game: keep it'), () => edit({ confirmed: true })] : false,
     [g.favorite ? t('Remove from favorites') : t('Add to favorites'), () => edit({ favorite: g.favorite ? null : true })],

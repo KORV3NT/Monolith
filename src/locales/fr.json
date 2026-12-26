@@ -62,6 +62,13 @@
     "other": "{n} sélectionnés"
   },
   "{launcher} is opening the installation of {game}.": "{launcher} ouvre l’installation de {game}.",
+  "View in the {store} store": "Voir dans la boutique {store}",
+  "View the official website": "Voir le site officiel",
+  "{store} is opening the page of {game}.": "{store} ouvre la page de {game}.",
+  "The page of {game} is opening in your browser.": "La page de {game} s’ouvre dans ton navigateur.",
+  "No exact page for {game}: the {store} search is opening.": "Pas de page exacte pour {game} : la recherche {store} s’ouvre.",
+  "{store} cannot open a game’s page directly: its store is opening.": "{store} ne permet pas d’ouvrir directement la page d’un jeu : sa boutique s’ouvre.",
+  "The store page did not open. Try again.": "La page de la boutique ne s’est pas ouverte. Réessaie.",
   "{game} is already running.": "{game} est déjà en cours.",
   "Launching {game}": "Lancement de {game}",
   "{launcher} is opening the game with your account.": "{launcher} ouvre le jeu avec ton compte.",

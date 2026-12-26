@@ -24,6 +24,7 @@ Monolith finds your games from Steam, Epic Games, GOG, Battle.net, Xbox, Riot, U
 - **Direct launch.** Games start without their launcher when possible, and through it when it is needed to sign you in.
 - **Playtime in one place.** Totals from Steam and GOG, recent sessions from Epic and Rockstar, and everything started from Monolith.
 - **Uninstalled games.** Your full Epic, GOG and Steam library, with an install button.
+- **Store pages.** One click opens a game’s page right in Steam, Epic Games, GOG, Xbox or Battle.net.
 - **Organization.** Folders, subfolders, favorites, tags, eight sort orders and six groupings.
 - **Customization.** Three designs, eight palettes, fonts, backgrounds, covers, card formats and custom CSS.
 - **Six languages.** English, French, Spanish, German, Russian and Simplified Chinese, switchable at any time.
@@ -47,6 +48,7 @@ A `Monolith-Portable-x.y.z.zip` archive is also available. Extract it completely
 - No account, no password, no usage statistics.
 - Your data stays in `%APPDATA%\Monolith`.
 - To get images, genres, dates and scores, Monolith sends the name or ID of your games to Steam, Epic and GOG. Nothing is sent before the setup guide is finished, and you can turn it off.
+- Opening a store page may look up the game’s name or ID on its store, or on Steam for games without a launcher. This only happens when you click.
 - The Steam key is optional. It is encrypted by Windows and only ever sent to Steam.
 
 ## Known limits

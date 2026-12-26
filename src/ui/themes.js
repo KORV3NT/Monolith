@@ -110,6 +110,7 @@ const SOURCES = {
 // Tracés 24 x 24
 const ICONS = {
   play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke-linejoin="round"/>',
+  bag: '<path d="M5.500 8.500h13l1 11.500h-15z" stroke-linejoin="round"/><path d="M8.500 11V7.500a3.500 3.500 0 0 1 7 0V11"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',

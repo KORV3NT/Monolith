@@ -74,6 +74,13 @@
     "other": "Выбрано: {n}"
   },
   "{launcher} is opening the installation of {game}.": "{launcher} открывает установку {game}.",
+  "View in the {store} store": "Посмотреть в магазине {store}",
+  "View the official website": "Открыть официальный сайт",
+  "{store} is opening the page of {game}.": "{store} открывает страницу {game}.",
+  "The page of {game} is opening in your browser.": "Страница {game} открывается в браузере.",
+  "No exact page for {game}: the {store} search is opening.": "Точной страницы для {game} нет: открывается поиск {store}.",
+  "{store} cannot open a game’s page directly: its store is opening.": "{store} не может открыть страницу игры напрямую: открывается магазин.",
+  "The store page did not open. Try again.": "Страница магазина не открылась. Попробуй ещё раз.",
   "{game} is already running.": "Игра {game} уже запущена.",
   "Launching {game}": "Запуск {game}",
   "{launcher} is opening the game with your account.": "{launcher} открывает игру с вашим аккаунтом.",

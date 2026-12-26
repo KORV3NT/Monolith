@@ -23,6 +23,7 @@ const METHODS = [
   'fetchArt',
   'artFor',
   'install',
+  'openShop',
   'setSteamKey',
   'removeSteamKey',
   'openSteamKeyPage',
