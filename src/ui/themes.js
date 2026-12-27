@@ -68,6 +68,7 @@ const SAME_START = {
   showSource: true,
   showHero: true,
   showClock: true,
+  hourCycle: 'h23',
   music: true,
   uiScale: 100,
   animations: true,
@@ -151,6 +152,10 @@ const ICONS = {
   order: '<path d="M8 4.500v15M4.500 16L8 19.500 11.500 16M16 19.500v-15M12.500 8L16 4.500 19.500 8"/>',
   download: '<path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/>',
   down: '<path d="M6.500 9.500l5.500 5.500 5.500-5.500"/>',
+  letters:
+    '<path d="M3 18.500L7.750 5.500 12.500 18.500M4.700 14h6.100"/><circle cx="17.500" cy="15.500" r="3"/><path d="M20.500 12.500v6"/>',
+  clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',
+  box: '<path d="M4 8.500h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM3.500 4.500h17v4h-17zM10 12.500h4"/>',
   screen: '<rect x="3.500" y="4.500" width="17" height="11.500" rx="2"/><path d="M9 20h6M12 16v4"/>',
   palette:
     '<path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.500 0 2-1 1.600-2.200-.5-1.500.4-2.800 1.900-2.800h2.300c1.600 0 2.700-1.200 2.700-3.200C20.500 7.200 16.700 3.500 12 3.500z"/><path d="M8 12.500v.01M9.500 8.300v.01M14.500 8.300v.01"/>',

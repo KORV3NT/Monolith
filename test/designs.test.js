@@ -34,9 +34,9 @@ test('chaque design garde ses modifications', () => {
 test('les réglages de départ sont ceux du design Cinéma', () => assert.equal(isCustomized(DEFAULT_SETTINGS), false));
 test('les designs n’ont aucun réglage d’apparence en commun', () => {
   const code = fs.readFileSync(path.join(__dirname, '../src/ui/settings.js'), 'utf8');
-  const pages = code.slice(code.indexOf('  theme: {\n'), code.indexOf('  accounts: {\n'));
+  const pages = code.slice(code.indexOf('  design: {\n'), code.indexOf('  accounts: {\n'));
   const keys = [...pages.matchAll(/\b(?:toggle|choice|range|fontRow)\(\s*'(\w+)'/g)].map((m) => m[1]);
-  assert.ok(keys.length > 15);
+  assert.ok(keys.length > 18);
   for (const design of Object.keys(DESIGNS)) {
     const own = Object.keys(originalLook(design));
     assert.deepEqual(

@@ -1663,7 +1663,7 @@ dialog::backdrop {
 }
 #settings {
   margin: var(--bar-h) 14px 14px auto;
-  width: 820px;
+  width: 868px;
   max-width: calc(100vw - 28px);
   height: calc(100vh - var(--bar-h) - 14px);
   max-height: none;
@@ -1678,7 +1678,7 @@ dialog::backdrop {
   background: transparent;
 }
 .pages {
-  width: 206px;
+  width: 252px;
   display: flex;
   flex-direction: column;
   gap: 2px;

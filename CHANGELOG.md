@@ -7,16 +7,16 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 ### Added
 
 - “Uninstall”, in the right-click menu and the details of each game. Monolith opens the uninstaller of the game's own launcher and never deletes anything itself. Once uninstalled, the game leaves the installed games on its own.
-- Music player in the top bar: cover, title, pause, previous and next, with a full panel on click. It works with Spotify, browsers and most players through Windows, without any account, and only appears when music is open. You can hide it in Settings > Layout.
+- Music player in the top bar: cover, title, pause, previous and next, with a full panel on click. It works with Spotify, browsers and most players through Windows, without any account, and only appears when music is open. You can hide it in Settings > Top bar.
 - Drag the edge of the library or game panel to change its width. It is remembered, fits smaller windows by itself, and a double-click goes back to automatic.
 
 ### Changed
 
-- Settings redesigned: a menu with icons on the left, related options grouped together, a short explanation for each page, and every choice visible at once instead of drop-down lists. Options that have no effect at the moment are greyed out and say why. “Interface size” is now in Layout, “Start in full screen” in Behavior, and “Keep games inside their folders” in My games.
+- Settings redesigned: a menu with icons on the left, related options grouped together, a short explanation for each page, and every choice visible at once instead of drop-down lists. Options that have no effect at the moment are greyed out and say why. Every category has been renamed or sorted again so that its name says what is inside.
 - With “Start with Windows”, Monolith now opens its window instead of staying hidden in the system tray.
 - Background: one clear choice between the selected game, your own image and a plain color. It now works in every design, Gallery included.
 - Designs are fully independent: everything under Settings > Appearance, from the colors to the clock and the width of the panels, now belongs to the chosen design. Your current settings are kept in all three.
-- The clock is shown by default at the top right on new installations, in 24-hour format. You can hide it in Settings > Layout, or switch to 12-hour format in Settings > Language.
+- The clock is shown by default at the top right on new installations, in 24-hour format. You can hide it or switch to 12-hour format in Settings > Top bar.
 - The details panel grows with the window in the Cinema and Glass designs.
 
 ### Fixed

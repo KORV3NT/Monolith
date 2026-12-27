@@ -349,6 +349,11 @@ const PAGES = {
           'Everything under Appearance belongs to the chosen design. Your other designs do not change, and you find each one as you left it.',
         ),
       ),
+      block(
+        t('Finishing touches'),
+        range('radius', t('Corner rounding'), 0, 28, ' px', { help: t('For cards, buttons and panels.') }),
+        toggle('animations', t('Animations')),
+      ),
       isCustomized(S.settings) &&
         block(
           null,
@@ -363,7 +368,7 @@ const PAGES = {
   theme: {
     icon: 'palette',
     name: t('Colors'),
-    text: t('The palette, and the fonts of titles and text.'),
+    text: t('The colors of the whole app.'),
     body: () => [
       h('section.block', {}, h('h2', {}, t('Palette')), paletteButtons()),
       h(
@@ -373,19 +378,27 @@ const PAGES = {
         colorButtons(),
         h('p.path', {}, t('Choose a palette again to go back to its own colors.')),
       ),
+    ],
+  },
+  fonts: {
+    icon: 'letters',
+    name: t('Fonts and size'),
+    text: t('The text, and the size of everything on screen.'),
+    body: () => [
       fontList(),
       h(
         'section.block',
         {},
-        h('h2', {}, t('Typography')),
+        h('h2', {}, t('Fonts')),
         h('div.rows', {}, fontRow('titleFont', t('Title font')), fontRow('bodyFont', t('Text font'))),
         h('p.path', {}, t('Pick one from the list, or type the name of any font installed on this PC.')),
       ),
+      block(t('Size'), range('uiScale', t('Interface size'), 80, 150, ' %', { step: 5, help: t('Makes everything larger or smaller.') })),
     ],
   },
   grid: {
     icon: 'grid',
-    name: t('Grid'),
+    name: t('Game cards'),
     text: t('The size and look of your games in the library.'),
     body: () => [
       block(
@@ -399,7 +412,6 @@ const PAGES = {
       ),
       block(
         t('Style'),
-        range('radius', t('Corner rounding'), 0, 28, ' px', { help: t('For cards, buttons and panels.') }),
         choice(
           'hover',
           t('Hover effect'),
@@ -458,47 +470,61 @@ const PAGES = {
   },
   layout: {
     icon: 'layout',
-    name: t('Layout'),
+    name: t('Panels and banner'),
     text: t('What surrounds your games.'),
-    body: () => [
-      block(
-        t('Navigation'),
-        choice(
-          'sidebar',
-          t('Library menu'),
-          S.settings.design === 'cinema'
-            ? { left: t('Visible'), hidden: t('Hidden|menu') }
-            : { left: t('Left'), right: t('Right'), hidden: t('Hidden|menu') },
-          t('Your folders, tags and launchers.'),
-        ),
-        S.settings.design !== 'cinema' && toggle('showHero', t('Last game banner'), t('Your last game, above the library.')),
-        (S.settings.sidebarWidth || S.settings.detailWidth) &&
+    body: () => {
+      const { design, sidebarWidth, detailWidth } = S.settings,
+        cinema = design === 'cinema';
+      return [
+        block(
+          null,
+          choice(
+            'sidebar',
+            t('Library menu'),
+            cinema ? { left: t('Visible'), hidden: t('Hidden|menu') } : { left: t('Left'), right: t('Right'), hidden: t('Hidden|menu') },
+            t('Your folders, tags and launchers.'),
+          ),
           action(
             t('Width of the side panels'),
             t('Drag their edge to change it.'),
-            h('button', { 'data-key': 'reset-panels', onclick: resetPanels }, t('Reset')),
+            h('button', { 'data-key': 'reset-panels', disabled: !sidebarWidth && !detailWidth, onclick: resetPanels }, t('Reset')),
           ),
+          toggle(
+            'showHero',
+            t('Last game banner'),
+            t('Your last game, above the library.'),
+            cinema && t('Not needed here: Cinema already shows the game in large.'),
+          ),
+        ),
+      ];
+    },
+  },
+  topbar: {
+    icon: 'clock',
+    name: t('Top bar'),
+    text: t('What is shown at the top right of the window.'),
+    body: () => [
+      block(
+        t('Clock'),
+        toggle('showClock', t('Show the time')),
+        choice('hourCycle', t('Time format'), { h23: t('24 h'), h12: t('12 h') }, null, {
+          off: !S.settings.showClock && t('Only when the time is shown.'),
+        }),
       ),
       block(
-        t('Top bar'),
-        toggle('showClock', t('Clock')),
+        t('Music'),
         toggle(
           'music',
           t('Music player'),
           t('Shows what is playing on your PC, with its controls: Spotify, a browser, most players. Appears only with music.'),
         ),
       ),
-      block(
-        t('Comfort'),
-        range('uiScale', t('Interface size'), 80, 150, ' %', { step: 5, help: t('Makes everything larger or smaller.') }),
-        toggle('animations', t('Animations')),
-      ),
     ],
   },
   accounts: {
     icon: 'pad',
     name: t('My games'),
-    text: t('What appears in your library.'),
+    text: t('What appears in your library, and its images.'),
     body: () => [
       block(
         t('Library'),
@@ -515,6 +541,28 @@ const PAGES = {
         action('GOG', librarySize('gog', t('No library found. Open GOG Galaxy once, then run a scan again.'))),
       ),
       steamBlock(),
+      block(
+        t('Images and information'),
+        toggle(
+          'onlineArt',
+          t('Look up images and info online'),
+          t('Sends the name or ID of your games to Steam, Epic and GOG to get images, genre, release date and score.'),
+        ),
+        action(
+          t('Missing covers'),
+          null,
+          h(
+            'button',
+            {
+              onclick: () => {
+                api.fetchArt();
+                toast(t('Looking for missing covers.'));
+              },
+            },
+            t('Look again'),
+          ),
+        ),
+      ),
     ],
   },
   scan: {
@@ -549,33 +597,11 @@ const PAGES = {
         pathList('scanPaths', t('Folders to scan'), t('Empty: all drives.')),
         pathList('excluded', t('Folders to ignore'), t('Their content never appears.')),
       ),
-      block(
-        t('Images and information'),
-        toggle(
-          'onlineArt',
-          t('Look up images and info online'),
-          t('Sends the name or ID of your games to Steam, Epic and GOG to get images, genre, release date and score.'),
-        ),
-        action(
-          t('Missing covers'),
-          null,
-          h(
-            'button',
-            {
-              onclick: () => {
-                api.fetchArt();
-                toast(t('Looking for missing covers.'));
-              },
-            },
-            t('Look again'),
-          ),
-        ),
-      ),
     ],
   },
   behavior: {
     icon: 'power',
-    name: t('Behavior'),
+    name: t('Startup and closing'),
     text: t('At startup, while you play and when you close Monolith.'),
     body: () => [
       block(
@@ -613,18 +639,18 @@ const PAGES = {
     icon: 'globe',
     name: t('Language'),
     text: t('The change is immediate. Your games and settings are kept.'),
-    body: () => [languageButtons(), block(null, choice('hourCycle', t('Time format'), { h23: t('24 h'), h12: t('12 h') }))],
+    body: () => [languageButtons()],
   },
   updates: { icon: 'download', name: t('Updates'), text: t('How Monolith stays up to date.'), body: () => updateSettings() },
-  advanced: {
-    icon: 'code',
-    name: t('Advanced'),
-    text: t('Backup, setup guide and custom CSS.'),
+  backup: {
+    icon: 'box',
+    name: t('Backup'),
+    text: t('To keep your library safe, or move it to another PC.'),
     body: () => [
       block(
         null,
         action(
-          t('Backup'),
+          t('Backup file'),
           t('Your games, folders, playtime and settings in one file. Importing it replaces what you have now.'),
           h(
             'button',
@@ -650,6 +676,16 @@ const PAGES = {
             t('Import'),
           ),
         ),
+      ),
+    ],
+  },
+  advanced: {
+    icon: 'code',
+    name: t('Advanced'),
+    text: t('Setup guide and custom CSS.'),
+    body: () => [
+      block(
+        null,
         action(
           t('Setup guide'),
           t('Language, design and behavior, step by step.'),
@@ -674,9 +710,9 @@ const PAGES = {
   },
 };
 const MENU = [
-  [t('Appearance'), ['design', 'theme', 'grid', 'background', 'layout']],
+  [t('Appearance'), ['design', 'theme', 'fonts', 'grid', 'background', 'layout', 'topbar']],
   [t('Games'), ['accounts', 'scan']],
-  ['Monolith', ['behavior', 'language', 'updates', 'advanced']],
+  [t('Application'), ['behavior', 'language', 'updates', 'backup', 'advanced']],
 ];
 
 function shortcutKey(e) {
