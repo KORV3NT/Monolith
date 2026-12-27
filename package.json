@@ -1,7 +1,7 @@
 {
   "name": "monolith",
   "productName": "Monolith",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A customizable Windows game library that brings all your PC games together.",
   "keywords": [
     "game-launcher",
