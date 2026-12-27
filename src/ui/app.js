@@ -271,14 +271,16 @@ function applySettings() {
   document.body.className = `d-${DESIGNS[s.design] ? s.design : 'cinema'} hover-${s.hover} sidebar-${s.sidebar} ${s.animations ? 'anim' : ''}`;
   $('#custom-css').textContent = s.customCss;
   $('#clock').hidden = !s.showClock;
+  tick();
   drawMusic();
   setPanelWidths();
   layoutPanels();
   backdrop();
 }
 function backdrop() {
-  const g = S.settings.gameBackdrop && spotlight();
-  const src = (g && (g.hero || g.art?.hero)) || S.settings.background || (g ? `slab:${g.id}` : '');
+  const { backdrop: shown, background } = S.settings;
+  const g = shown === 'game' && spotlight();
+  const src = g ? g.hero || g.art?.hero || `slab:${g.id}` : (shown === 'image' && background) || '';
   const box = $('#backdrop'),
     plainColor = src.startsWith('slab:');
   if (box.dataset.src === src) {
@@ -1937,12 +1939,16 @@ addEventListener('click', () => {
   closeMusic();
 });
 const tick = () => {
-  $('#clock').textContent = new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+  const { hourCycle } = S.settings;
+  $('#clock').textContent = new Date().toLocaleTimeString(LOCALE, {
+    hour: hourCycle === 'h12' ? 'numeric' : '2-digit',
+    minute: '2-digit',
+    hourCycle,
+  });
 };
-tick();
-setInterval(tick, 5000);
 api.state().then((s) => {
   S = s;
+  setInterval(tick, 5000);
   applySettings();
   renderNow();
   showUpdate();

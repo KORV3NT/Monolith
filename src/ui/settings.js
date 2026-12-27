@@ -45,7 +45,8 @@ const toggle = (k, label, help, off) =>
     off,
   );
 // Tous les choix sont visibles d'un coup ; s'ils ne tiennent pas à côté du nom, ils passent dessous.
-const choice = (k, label, options, help, off) =>
+// `before` : étape à réussir avant d'appliquer un choix, comme désigner une image.
+const choice = (k, label, options, help, { off, before } = {}) =>
   h(
     'div.setting',
     { class: off ? 'off' : '' },
@@ -61,7 +62,8 @@ const choice = (k, label, options, help, off) =>
             'data-key': `set-${k}-${v}`,
             'aria-pressed': String(S.settings[k] === v),
             disabled: !!off,
-            onclick: () => {
+            onclick: async () => {
+              if (before && !(await before(v))) return;
               setSetting(k, v);
               drawSettings();
             },
@@ -328,7 +330,9 @@ function steamBlock() {
 // ---------- Pages ----------
 
 const isList = () => S.settings.view === 'list' && t('Only in grid view.');
-const noBackdrop = () => !S.settings.background && !S.settings.gameBackdrop && t('Only with a background.');
+const noBackdrop = () => S.settings.backdrop === 'none' && t('Not available with a plain color.');
+const ownLook = () =>
+  h('p.path', {}, t('These choices are for the {design} design. Each design keeps its own.', { design: DESIGNS[S.settings.design].name }));
 
 // Page : icône, nom, description, contenu
 const PAGES = {
@@ -341,7 +345,9 @@ const PAGES = {
       h(
         'p.path',
         {},
-        t('Each design has its own colors, fonts and cards. Change them in the other pages: you will find them again when you come back.'),
+        t(
+          'Each design has its own colors, fonts, cards and background. Change them in the other pages: you will find them again when you come back.',
+        ),
       ),
       isCustomized(S.settings) &&
         block(
@@ -375,6 +381,7 @@ const PAGES = {
         h('div.rows', {}, fontRow('titleFont', t('Title font')), fontRow('bodyFont', t('Text font'))),
         h('p.path', {}, t('Pick one from the list, or type the name of any font installed on this PC.')),
       ),
+      ownLook(),
     ],
   },
   grid: {
@@ -385,7 +392,9 @@ const PAGES = {
       block(
         t('Format'),
         choice('view', t('View'), { grid: t('Grid'), list: t('List') }, t('Large covers, or one line per game.')),
-        choice('ratio', t('Card format'), { portrait: t('Portrait'), landscape: t('Landscape'), square: t('Square') }, null, isList()),
+        choice('ratio', t('Card format'), { portrait: t('Portrait'), landscape: t('Landscape'), square: t('Square') }, null, {
+          off: isList(),
+        }),
         range('cardWidth', t('Card width'), 90, 380, ' px', { step: 2, off: isList() }),
         range('gap', t('Spacing'), 0, 48, ' px', { off: isList() }),
       ),
@@ -411,38 +420,41 @@ const PAGES = {
     name: t('Background'),
     text: t('What you see behind the library.'),
     body: () => {
-      const { background } = S.settings;
+      const { backdrop, background } = S.settings;
       const pick = async () => {
         const p = await api.pickImage();
-        if (!p) return;
-        setSetting('background', p);
-        drawSettings();
-      };
-      const remove = () => {
-        setSetting('background', null);
-        drawSettings();
+        if (p) setSetting('background', p);
+        return p;
       };
       return [
         block(
-          t('Image'),
-          toggle(
-            'gameBackdrop',
-            t('Selected game as background'),
-            t('Shows the artwork of the open game. Your own image then only appears for games without artwork.'),
+          null,
+          choice(
+            'backdrop',
+            t('Behind the library'),
+            { game: t('Selected game'), image: t('Your image'), none: t('Plain color') },
+            {
+              game: t('The artwork of the open game, or of the last one you played.'),
+              image: t('Always the same image, whatever the game.'),
+              none: t('The background color, without any image.'),
+            }[backdrop],
+            { before: (v) => v !== 'image' || background || pick() },
           ),
-          background && h('img.preview', { src: fileUrl(background), alt: '', draggable: false }),
-          action(
-            t('Your image'),
-            background ? null : t('None for now.'),
-            background && h('button.quiet', { onclick: remove }, t('Remove image')),
-            h('button', { 'data-key': 'pick-background', onclick: pick }, background ? t('Change image') : t('Choose an image')),
-          ),
+          backdrop === 'image' && [
+            background && h('img.preview', { src: fileUrl(background), alt: '', draggable: false }),
+            action(
+              t('Your image'),
+              null,
+              h('button', { 'data-key': 'pick-background', onclick: async () => (await pick()) && drawSettings() }, t('Change image')),
+            ),
+          ],
         ),
         block(
           t('Effects'),
           range('bgDim', t('Dimming'), 0, 95, ' %', { help: t('Makes text easier to read on a bright image.'), off: noBackdrop() }),
           range('bgBlur', t('Blur'), 0, 40, ' px', { off: noBackdrop() }),
         ),
+        ownLook(),
       ];
     },
   },
@@ -472,6 +484,7 @@ const PAGES = {
       block(
         t('Top bar'),
         toggle('showClock', t('Clock')),
+        choice('hourCycle', t('Time format'), { h23: t('24 h'), h12: t('12 h') }),
         toggle(
           'music',
           t('Music player'),
@@ -518,7 +531,13 @@ const PAGES = {
           'scanOnStart',
           t('Scan at startup'),
           S.lastScan
-            ? t('Last scan: {date}', { date: new Date(S.lastScan).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' }) })
+            ? t('Last scan: {date}', {
+                date: new Date(S.lastScan).toLocaleString(LOCALE, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                  hourCycle: S.settings.hourCycle,
+                }),
+              })
             : t('No scan yet.'),
         ),
         toggle(

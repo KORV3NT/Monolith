@@ -27,12 +27,13 @@ const DEFAULT_SETTINGS = {
   detailWidth: null,
   showHero: true,
   showClock: true,
+  hourCycle: 'h23', // ou h12
   music: true,
   foldersFirst: true,
+  backdrop: 'game', // game, image ou none ; `background` est l'image de l'utilisateur
   background: null,
   bgBlur: 0,
   bgDim: 0,
-  gameBackdrop: true,
   animations: true,
   customCss: '',
   sort: 'title',
@@ -101,6 +102,15 @@ class Store {
     const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
     const settings = obj(d.settings);
     settings.looks = obj(settings.looks);
+    // Le fond était commun à tous les designs, et sans effet en Galerie : chacun a maintenant le sien.
+    if (d.settings && !settings.backdrop) {
+      const { gameBackdrop = true, background = null } = settings;
+      const shown = gameBackdrop ? 'game' : background ? 'image' : 'none';
+      const own = (design) => ({ backdrop: design === 'galerie' ? 'none' : shown, background });
+      Object.assign(settings, own(settings.design));
+      for (const [design, look] of Object.entries(settings.looks)) settings.looks[design] = { ...look, ...own(design) };
+      delete settings.gameBackdrop;
+    }
     return {
       ...structuredClone(EMPTY),
       lastScan: d.lastScan || null,

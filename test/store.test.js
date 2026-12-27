@@ -57,3 +57,17 @@ test('récupère la copie de secours si le fichier est abîmé', () => {
   assert.equal(new Store(s.dir).data.manual.length, 1);
 });
 test('découpe les arguments', () => assert.deepEqual(splitArgs('-w 1920 -mod="mes mods" "a b"'), ['-w', '1920', '-mod=mes mods', 'a b']));
+test('le fond, autrefois commun, est rangé dans chaque design', () => {
+  const read = (settings) => Store.prototype.sanitize({ settings }).settings;
+  const looks = { verre: { theme: 'lagon' }, galerie: {} };
+  let s = read({ design: 'cinema', gameBackdrop: false, background: 'moi.png', looks });
+  assert.deepEqual([s.backdrop, s.background, s.gameBackdrop], ['image', 'moi.png', undefined]);
+  assert.deepEqual(s.looks.verre, { theme: 'lagon', backdrop: 'image', background: 'moi.png' });
+  assert.equal(s.looks.galerie.backdrop, 'none'); // aucun fond ne s'y voyait
+  assert.equal(read({ design: 'galerie', gameBackdrop: true }).backdrop, 'none');
+  assert.equal(read({ design: 'verre', gameBackdrop: true }).backdrop, 'game');
+  assert.equal(read({ design: 'verre', gameBackdrop: false }).backdrop, 'none');
+  s = read({ design: 'galerie', backdrop: 'game' }); // déjà rangé : on n'y touche plus
+  assert.equal(s.backdrop, 'game');
+  assert.equal(Store.prototype.sanitize({}).settings.backdrop, 'game');
+});

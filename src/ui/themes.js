@@ -1,5 +1,6 @@
 'use strict';
 // Un design = une mise en page (classe CSS « d-… ») + des réglages de départ, tous modifiables ensuite.
+// backdrop : derrière la bibliothèque, le jeu choisi (game), l'image de l'utilisateur (image) ou rien (none).
 const DESIGNS = {
   cinema: {
     name: t('Cinema'),
@@ -13,6 +14,8 @@ const DESIGNS = {
       gap: 18,
       hover: 'lift',
       ratio: 'portrait',
+      backdrop: 'game',
+      background: null,
       bgDim: 0,
       bgBlur: 0,
       sidebar: 'left',
@@ -30,6 +33,8 @@ const DESIGNS = {
       gap: 20,
       hover: 'glow',
       ratio: 'portrait',
+      backdrop: 'game',
+      background: null,
       bgDim: 25,
       bgBlur: 6,
       sidebar: 'left',
@@ -47,6 +52,8 @@ const DESIGNS = {
       gap: 28,
       hover: 'lift',
       ratio: 'portrait',
+      backdrop: 'none',
+      background: null,
       bgDim: 0,
       bgBlur: 0,
       sidebar: 'left',

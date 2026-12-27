@@ -2143,8 +2143,12 @@ dialog::backdrop {
 }
 
 /* ===== Galerie : clair, grandes images, une page entière par jeu ===== */
-.d-galerie #backdrop {
-  display: none;
+/* Les cartes sont posées à même le fond : un voile garde les textes lisibles. */
+.d-galerie #backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
 }
 .d-galerie .art {
   box-shadow:
