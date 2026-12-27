@@ -69,26 +69,32 @@ function showUpdate() {
 }
 
 const updateSettings = () => [
-  h('p.path', {}, t('Installed version: {version}', { version: S.version })),
   h('div', { id: 'update-panel' }, S.update && updateBody(S.update, { notes: true })),
-  toggle(
-    'updates',
-    t('Look for updates automatically'),
-    t('Asks GitHub once a day whether a new version exists. Nothing is installed without your agreement.'),
-  ),
-  h(
-    'button',
-    {
-      'data-key': 'u-check',
-      onclick: async (e) => {
-        const b = e.currentTarget;
-        b.disabled = true;
-        const r = await api.checkUpdate();
-        b.disabled = false;
-        if (r.error) toast(r.error);
-        else if (!r.update) toast(t('You have the latest version of Monolith.'));
-      },
-    },
-    t('Check now'),
+  block(
+    null,
+    action(
+      `Monolith ${S.version}`,
+      t('The version installed on this PC.'),
+      h(
+        'button',
+        {
+          'data-key': 'u-check',
+          onclick: async (e) => {
+            const b = e.currentTarget;
+            b.disabled = true;
+            const r = await api.checkUpdate();
+            b.disabled = false;
+            if (r.error) toast(r.error);
+            else if (!r.update) toast(t('You have the latest version of Monolith.'));
+          },
+        },
+        t('Check now'),
+      ),
+    ),
+    toggle(
+      'updates',
+      t('Look for updates automatically'),
+      t('Asks GitHub once a day whether a new version exists. Nothing is installed without your agreement.'),
+    ),
   ),
 ];

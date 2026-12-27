@@ -12,10 +12,14 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Changed
 
+- Settings redesigned: a menu with icons on the left, related options grouped together, a short explanation for each page, and every choice visible at once instead of drop-down lists. Options that have no effect at the moment are greyed out and say why. “Interface size” is now in Layout, “Start in full screen” in Behavior, and “Keep games inside their folders” in My games.
+- The clock is shown by default at the top right on new installations. You can hide it in Settings > Layout.
 - The details panel grows with the window in the Cinema and Glass designs.
 
 ### Fixed
 
+- Messages such as “Backup exported” are no longer hidden behind the settings.
+- The controller now moves inside the settings instead of the library behind them.
 - Opening a game's details no longer changes the size of the covers, and in the Glass design the card width setting works at every size.
 - Glass design: the Add, Scan and Settings buttons react when you point at them.
 

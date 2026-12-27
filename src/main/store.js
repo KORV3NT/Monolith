@@ -26,7 +26,7 @@ const DEFAULT_SETTINGS = {
   sidebarWidth: null, // largeurs choisies à la souris ; null : automatique
   detailWidth: null,
   showHero: true,
-  showClock: false,
+  showClock: true,
   music: true,
   foldersFirst: true,
   background: null,

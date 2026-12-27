@@ -6,26 +6,18 @@ const SETUP = [
   {
     title: t('Choose your design'),
     text: t('Look to the right: your library changes live. You can change everything later.'),
-    body: () => TABS.design[1]().slice(0, 1),
+    body: () => [designButtons()],
   },
   {
     title: t('Make it your color'),
     text: t('Start from a palette, then fine-tune if you like.'),
-    body: () => [
-      ...TABS.theme[1]().slice(0, 4),
-      h(
-        'datalist',
-        { id: 'fonts' },
-        FONTS.map((f) => h('option', { value: f })),
-      ),
-      fontRow('titleFont', t('Title font')),
-    ],
+    body: () => [paletteButtons(), h('h2', {}, t('Fine-tune')), colorButtons(), fontList(), fontRow('titleFont', t('Title font'))],
   },
   {
     title: t('Lay out your games'),
     text: t('The size and shape of the cards, and what surrounds them.'),
     body: () => [
-      range('cardWidth', t('Card size'), 90, 380, ' px', 2),
+      range('cardWidth', t('Card size'), 90, 380, ' px', { step: 2 }),
       choice('ratio', t('Format'), { portrait: t('Portrait'), landscape: t('Landscape'), square: t('Square') }),
       range('radius', t('Corner rounding'), 0, 28, ' px'),
       choice('hover', t('Hover effect'), { lift: t('Lift'), zoom: t('Zoom'), glow: t('Glow'), none: t('None') }),
@@ -57,7 +49,7 @@ const SETUP = [
         t('Sends the name or ID of your games to Steam, Epic and GOG. Nothing is sent before this setup is finished.'),
       ),
       toggle('ownedGames', t('Find my uninstalled games'), t('Reads the list kept on this PC by Epic and GOG.')),
-      ...(S.steamDir ? steamBlock() : []),
+      S.steamDir && steamBlock(),
     ],
   },
 ];

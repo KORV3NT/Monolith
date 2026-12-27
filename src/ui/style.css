@@ -812,7 +812,6 @@ body.d-verre {
 }
 #sort-panel .setting {
   margin-top: 14px;
-  grid-template-columns: 1fr auto;
 }
 #sort-panel .seg button {
   flex: 1;
@@ -1505,10 +1504,15 @@ body.resizing * {
 }
 #corner {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  inset: auto 24px 24px auto;
   z-index: 60;
   width: min(400px, calc(100vw - 48px));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
   pointer-events: none;
 }
 #corner > * > *,
@@ -1659,57 +1663,126 @@ dialog::backdrop {
 }
 #settings {
   margin: var(--bar-h) 14px 14px auto;
-  width: 540px;
+  width: 820px;
   max-width: calc(100vw - 28px);
   height: calc(100vh - var(--bar-h) - 14px);
   max-height: none;
   border-radius: calc(var(--radius) + 6px);
 }
 #settings[open] {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 #settings::backdrop {
   background: transparent;
 }
+.pages {
+  width: 206px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 24px 12px 16px;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border-right: 1px solid var(--line);
+}
+.pages > * {
+  flex: none;
+}
+.pages .name {
+  margin: 0 12px 2px;
+  font:
+    700 17px var(--title-font),
+    Onest;
+}
+.pages small {
+  margin: 16px 12px 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.pages button {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  background: none;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.2;
+}
+.pages button:hover {
+  background: var(--soft);
+}
+.pages button[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.pages button:focus-visible {
+  outline-offset: -3px;
+}
+.pages button[aria-selected='true']:focus-visible {
+  outline-color: var(--on-accent);
+  outline-offset: -5px;
+}
+#settings .page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 #settings header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  padding: 20px 20px 14px 26px;
+  gap: 16px;
+  padding: 22px 20px 18px 28px;
 }
 #settings header h1 {
   font-size: 26px;
 }
-#settings .tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 0 20px 16px;
-  border-bottom: 1px solid var(--line);
-}
-#settings .tabs button {
-  background: none;
-  min-height: 38px;
-  padding: 0 14px;
-}
-#settings .tabs button:hover {
-  background: var(--soft);
-}
-#settings .tabs button[aria-selected='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
+#settings header p {
+  margin: 6px 0 0;
+  color: var(--muted);
 }
 #settings .pane {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 24px 26px 44px;
+  padding: 4px 28px 40px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 26px;
 }
-#settings h2 {
-  font-size: 19px;
-  margin-top: 8px;
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.block h2 {
+  font-size: 17px;
+}
+.rows {
+  border-radius: calc(var(--r-ctl) + 2px);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.rows > * {
+  padding: 13px 16px;
+}
+.rows > * + * {
+  border-top: 1px solid var(--line);
+}
+#steam-form {
+  display: flex;
+  gap: 8px;
+}
+#update-panel:empty {
+  display: none;
+}
+.rows .preview {
+  display: block;
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
 }
 .designs {
   display: flex;
@@ -1740,6 +1813,16 @@ dialog::backdrop {
   border-radius: 10px;
   display: block;
 }
+#settings .designs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+#settings .designs button {
+  grid-template-columns: 1fr;
+  align-content: start;
+  gap: 12px;
+  font-size: 14px;
+}
 .themes {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1769,11 +1852,33 @@ dialog::backdrop {
   outline-offset: 3px;
 }
 .setting {
-  display: grid;
-  grid-template-columns: 1fr 220px;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 10px 20px;
   min-height: var(--ctl);
+}
+.setting > span {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.setting > :is(input:not([type='checkbox']), select, .range) {
+  flex: 0 1 250px;
+  min-width: 0;
+}
+.setting.off > span {
+  color: var(--muted);
+}
+.setting.off > :not(span) {
+  opacity: 0.45;
+}
+.setting .seg button:disabled {
+  opacity: 1;
+}
+.setting .do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 #settings .pane > * {
   flex-shrink: 0;
@@ -1782,18 +1887,47 @@ dialog::backdrop {
   display: block;
   color: var(--muted);
   font-size: 13.5px;
+  margin-top: 2px;
 }
-.setting > input[type='checkbox'] {
-  justify-self: end;
+.swatches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
-.setting input[type='color'] {
-  justify-self: end;
-  width: 72px;
-  height: 40px;
+.swatches label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 11px;
+  border-radius: var(--r-ctl);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  cursor: pointer;
+}
+.swatches label:hover {
+  background: var(--soft);
+}
+.swatches input {
+  flex: none;
+  appearance: none;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
+}
+.swatches input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.swatches input::-webkit-color-swatch {
+  border: 1px solid var(--softer);
+  border-radius: 50%;
+}
+.swatches small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .setting .range {
   display: flex;
@@ -1827,7 +1961,7 @@ dialog::backdrop {
   gap: 8px;
   background: var(--soft);
   border-radius: var(--r-ctl);
-  padding-left: 16px;
+  padding: 4px 4px 4px 16px;
   overflow-wrap: anywhere;
 }
 .paths div span {
@@ -2111,6 +2245,24 @@ dialog::backdrop {
     padding: 0;
   }
 }
+/* Réglages dans une petite fenêtre : le menu se réduit à ses icônes. */
+@media (max-width: 860px) {
+  .pages {
+    width: 65px;
+    padding-top: 16px;
+    scrollbar-width: none;
+  }
+  .pages :is(.name, small, span) {
+    display: none;
+  }
+  .pages small + button {
+    margin-top: 12px;
+  }
+  .pages button {
+    justify-content: center;
+    padding: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
@@ -2201,11 +2353,9 @@ dialog::backdrop {
   font-size: 19px;
   margin-top: 8px;
 }
-#setup .pane .setting {
-  grid-template-columns: 1fr 200px;
-}
-#setup .pane .setting:has(> input[type='checkbox']) {
-  grid-template-columns: 1fr auto;
+/* Colonne plus étroite que les réglages : le contrôle reste à côté du nom. */
+#setup .setting > :is(input:not([type='checkbox']), .range) {
+  flex-basis: 220px;
 }
 #setup footer {
   display: flex;
