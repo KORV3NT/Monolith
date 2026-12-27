@@ -79,9 +79,7 @@ function createWindow() {
   });
   win.removeMenu();
   win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'));
-  win.once('ready-to-show', () => {
-    if (!process.argv.includes('--hidden')) win.show();
-  });
+  win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.on('before-input-event', (_e, i) => {
@@ -100,7 +98,7 @@ function createWindow() {
 
 function applySystemSettings() {
   const s = store.data.settings;
-  if (app.isPackaged && !process.env.MONOLITH_DATA) app.setLoginItemSettings({ openAtLogin: !!s.autostart, args: ['--hidden'] });
+  if (app.isPackaged && !process.env.MONOLITH_DATA) app.setLoginItemSettings({ openAtLogin: !!s.autostart });
   globalShortcut.unregisterAll();
   let ok = true;
   if (s.shortcut) {

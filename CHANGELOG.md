@@ -13,6 +13,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 ### Changed
 
 - Settings redesigned: a menu with icons on the left, related options grouped together, a short explanation for each page, and every choice visible at once instead of drop-down lists. Options that have no effect at the moment are greyed out and say why. “Interface size” is now in Layout, “Start in full screen” in Behavior, and “Keep games inside their folders” in My games.
+- With “Start with Windows”, Monolith now opens its window instead of staying hidden in the system tray.
 - The clock is shown by default at the top right on new installations. You can hide it in Settings > Layout.
 - The details panel grows with the window in the Cinema and Glass designs.
 
