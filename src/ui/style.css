@@ -652,6 +652,8 @@ body.d-verre {
   margin-top: 28px;
 }
 .seg {
+  max-width: 100%;
+  flex-wrap: wrap;
   display: flex;
   padding: 4px;
   gap: 2px;
@@ -936,11 +938,14 @@ body.d-verre {
 body {
   --detail-min: 400px;
   --detail-auto: min(278px + 9vw, 580px);
-  --detail-w: clamp(var(--detail-min), var(--detail-user, var(--detail-auto)), max(var(--detail-min), min(820px, 42vw)));
+  /* Le maximum laisse toujours une colonne de cartes à côté de la navigation. */
+  --detail-max: max(var(--detail-min), min(900px, 100vw - 360px));
+  --detail-w: clamp(var(--detail-min), var(--detail-user, var(--detail-auto)), var(--detail-max));
 }
 body.d-verre {
   --detail-min: 360px;
   --detail-auto: min(238px + 9vw, 540px);
+  --detail-max: max(var(--detail-min), min(900px, 100vw - var(--sidebar-w) - 394px));
 }
 /* Le temps de mesurer les cartes comme si la fiche était fermée */
 #layout.measuring #detail {
@@ -972,6 +977,25 @@ body.d-verre {
 }
 .grip.dragging::after {
   height: 100%;
+}
+/* À la limite : la barre change de couleur et dit pourquoi elle n'avance plus. */
+.grip[data-limit]::after {
+  background: #f9b233;
+}
+.grip[data-limit]::before {
+  content: attr(data-limit);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  padding: 9px 14px;
+  border-radius: 99px;
+  background: #f9b233;
+  color: #141617;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
 }
 body.resizing,
 body.resizing * {
@@ -1867,6 +1891,10 @@ dialog::backdrop {
 }
 
 @media (max-width: 1080px) {
+  /* La fiche passe par-dessus les cartes : elle peut en couvrir une bonne partie. */
+  body.d-verre {
+    --detail-max: max(var(--detail-min), 75vw);
+  }
   .d-verre #detail {
     position: absolute;
     right: 16px;

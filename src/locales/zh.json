@@ -460,5 +460,7 @@
   "Drag to change the width. Double-click to go back to automatic.": "拖动以调整宽度。双击恢复自动宽度。",
   "Width of the library panel": "库面板的宽度",
   "Width of the game panel": "游戏面板的宽度",
-  "Reset the width of the side panels": "重置侧边面板的宽度"
+  "Reset the width of the side panels": "重置侧边面板的宽度",
+  "Maximum for this window": "此窗口的最大宽度",
+  "Minimum": "最小宽度"
 }

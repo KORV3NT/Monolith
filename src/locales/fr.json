@@ -511,5 +511,7 @@
   "Drag to change the width. Double-click to go back to automatic.": "Glisse pour changer la largeur. Double-clique pour revenir à l’automatique.",
   "Width of the library panel": "Largeur du panneau de la bibliothèque",
   "Width of the game panel": "Largeur du panneau du jeu",
-  "Reset the width of the side panels": "Rétablir la largeur des panneaux de côté"
+  "Reset the width of the side panels": "Rétablir la largeur des panneaux de côté",
+  "Maximum for this window": "Maximum pour cette fenêtre",
+  "Minimum": "Minimum"
 }

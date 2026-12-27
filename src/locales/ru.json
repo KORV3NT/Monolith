@@ -545,5 +545,7 @@
   "Drag to change the width. Double-click to go back to automatic.": "Потяни, чтобы изменить ширину. Двойной щелчок вернёт автоматическую.",
   "Width of the library panel": "Ширина панели библиотеки",
   "Width of the game panel": "Ширина панели игры",
-  "Reset the width of the side panels": "Сбросить ширину боковых панелей"
+  "Reset the width of the side panels": "Сбросить ширину боковых панелей",
+  "Maximum for this window": "Максимум для этого окна",
+  "Minimum": "Минимум"
 }

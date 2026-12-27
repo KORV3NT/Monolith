@@ -127,6 +127,9 @@ function setupGrip(grip) {
     setPanelWidths();
     layoutPanels();
     layoutSpot();
+    const beyond = Math.round(width) - panel.offsetWidth;
+    if (Math.abs(beyond) > 2) grip.dataset.limit = beyond > 0 ? t('Maximum for this window') : t('Minimum');
+    else delete grip.dataset.limit;
   };
   // On retient la largeur réellement affichée : tirer au-delà de la limite ne laisse pas de réserve invisible.
   const keep = () => setSetting(setting, panel.offsetWidth);
@@ -136,7 +139,7 @@ function setupGrip(grip) {
     if (e.button) return;
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, width: panel.offsetWidth, before: S.settings[setting], moved: false, frame: 0 };
+    drag = { x: e.clientX, width: panel.offsetWidth, moved: false, frame: 0 };
   });
   grip.addEventListener('pointermove', (e) => {
     if (!drag) return;
@@ -153,19 +156,22 @@ function setupGrip(grip) {
   });
   const end = (e) => {
     if (!drag) return;
-    const { x, width, before, moved, frame } = drag;
+    const { x, width, moved, frame } = drag;
     drag = null;
     cancelAnimationFrame(frame);
     grip.classList.remove('dragging');
+    delete grip.dataset.limit;
     document.body.classList.remove('resizing');
     if (!moved) return;
-    if (e.type === 'pointerup') {
-      show(width + (e.clientX - x) * gripSide(grip.dataset.panel));
-      keep();
-    } else setSetting(setting, before);
+    if (e.type === 'pointerup') show(width + (e.clientX - x) * gripSide(grip.dataset.panel));
+    delete grip.dataset.limit;
+    keep();
   };
   grip.addEventListener('pointerup', end);
+  // Geste interrompu par Windows : la largeur atteinte est gardée, et le bord reste utilisable.
   grip.addEventListener('pointercancel', end);
+  grip.addEventListener('lostpointercapture', end);
+  for (const type of ['mousedown', 'dragstart']) grip.addEventListener(type, (e) => e.preventDefault());
   grip.addEventListener('dblclick', () => setSetting(setting, null));
   grip.addEventListener('keydown', (e) => {
     const dx = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
@@ -173,6 +179,7 @@ function setupGrip(grip) {
     e.preventDefault();
     e.stopPropagation();
     show(panel.offsetWidth + dx * gripSide(grip.dataset.panel));
+    delete grip.dataset.limit;
     keep();
   });
 }
