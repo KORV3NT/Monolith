@@ -1,6 +1,7 @@
 {
   "Scan|verb": "Scan",
   "Hidden|menu": "Hidden",
+  "Play|music": "Play",
   "{n} games": {
     "one": "{n} game",
     "other": "{n} games"

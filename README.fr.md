@@ -26,6 +26,7 @@ Monolith retrouve les jeux de Steam, Epic Games, GOG, Battle.net, Xbox, Riot, Ub
 - **Jeux non installés.** Ta bibliothèque Epic, GOG et Steam complète, avec un bouton pour installer.
 - **Pages de boutique.** Un clic ouvre la page d'un jeu directement dans Steam, Epic Games, GOG, Xbox ou Battle.net.
 - **Désinstallation.** Ouvre le désinstalleur prévu par le launcher du jeu. Monolith n'efface jamais tes jeux lui-même.
+- **Lecteur de musique.** Commande la musique qui passe sur ton PC, depuis Spotify, un navigateur ou la plupart des lecteurs, directement dans la barre du haut.
 - **Rangement.** Dossiers, sous-dossiers, favoris, tags, huit critères de tri et six regroupements.
 - **Personnalisation.** Trois designs, huit palettes, polices, images de fond, jaquettes, format des cartes et CSS libre.
 - **Six langues.** Anglais, français, espagnol, allemand, russe et chinois simplifié, modifiables à tout moment.
@@ -53,6 +54,7 @@ Ensuite, Monolith te prévient quand une nouvelle version sort et l'installe en 
 - Pour les images, les genres, les dates et les notes, Monolith envoie le nom ou l'identifiant de tes jeux à Steam, Epic et GOG. Rien ne part avant la fin de l'assistant, et l'option se désactive.
 - Ouvrir une page de boutique peut envoyer le nom ou l'identifiant du jeu à sa boutique, ou à Steam pour les jeux sans launcher. Cela n'arrive que si tu cliques.
 - Une fois par jour, Monolith demande à GitHub si une nouvelle version existe. L'option se désactive dans **Réglages > Mises à jour**.
+- Le lecteur de musique lit le titre en cours auprès de Windows. Rien n'est enregistré ni envoyé.
 - La clé Steam est facultative. Elle est chiffrée par Windows et n'est transmise qu'à Steam.
 
 ## Limites connues

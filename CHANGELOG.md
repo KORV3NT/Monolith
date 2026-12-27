@@ -7,6 +7,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 ### Added
 
 - “Uninstall”, in the right-click menu and the details of each game. Monolith opens the uninstaller of the game's own launcher and never deletes anything itself. Once uninstalled, the game leaves the installed games on its own.
+- Music player in the top bar: cover, title, pause, previous and next, with a full panel on click. It works with Spotify, browsers and most players through Windows, without any account, and only appears when music is open. You can hide it in Settings > Layout.
 - Drag the edge of the library or game panel to change its width. It is remembered, fits smaller windows by itself, and a double-click goes back to automatic.
 
 ### Changed

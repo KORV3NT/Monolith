@@ -12,6 +12,7 @@ const { findArt, findMeta } = require('./art');
 const { shopLinks } = require('./shop');
 const { registered, uninstallPlan, runUninstaller, witness, isGone } = require('./uninstall');
 const { findUpdate, downloadSetup, PAGE } = require('./updater');
+const { Music } = require('./music');
 const { readHistory, applyLauncher } = require('./history');
 const { prettyTitle, idFor } = require('./scanner');
 const { pickExe, norm } = require('./exe-picker');
@@ -53,6 +54,14 @@ function show() {
   win.focus();
 }
 
+// Musique en cours : suivie seulement quand la fenêtre est à l'écran, pour ne rien prendre aux jeux.
+const music = new Music((current) => send({ type: 'music', current }));
+function followMusic() {
+  const s = store.data.settings;
+  if (s.music && s.setupDone && win.isVisible() && !win.isMinimized()) music.start();
+  else music.stop();
+}
+
 function createWindow() {
   const s = store.data.settings;
   win = new BrowserWindow({
@@ -79,6 +88,7 @@ function createWindow() {
     if (i.type === 'keyDown' && i.key === 'F12' && !app.isPackaged) win.webContents.toggleDevTools();
   });
   win.on('focus', () => importHistory());
+  for (const e of ['show', 'hide', 'minimize', 'restore']) win.on(e, followMusic);
   win.on('close', (e) => {
     if (!quitting && store.data.settings.closeToTray) {
       e.preventDefault();
@@ -616,6 +626,7 @@ const handlers = {
     store.save();
     const system = ['autostart', 'shortcut'].some((k) => k in patch);
     if (patch.updates || patch.setupDone) autoCheck();
+    if ('music' in patch || patch.setupDone) followMusic();
     if (patch.onlineArt || patch.setupDone) {
       fetchMissingArt();
       fetchMeta();
@@ -786,6 +797,8 @@ const handlers = {
     if (setupFile) installUpdate();
   },
   openDownloadPage: () => shell.openExternal(PAGE),
+  music: () => music.current,
+  musicDo: (name, value) => music.send(name, value),
   setLanguage(code) {
     if (!LANGUAGES[code]) return;
     store.data.settings.language = code;
@@ -873,6 +886,7 @@ else {
   });
   app.on('before-quit', () => {
     quitting = true;
+    music.stop();
     launcher?.stopAll();
     store?.flush();
   });

@@ -462,5 +462,17 @@
   "Width of the game panel": "游戏面板的宽度",
   "Reset the width of the side panels": "重置侧边面板的宽度",
   "Maximum for this window": "此窗口的最大宽度",
-  "Minimum": "最小宽度"
+  "Minimum": "最小宽度",
+  "Now playing: {song}": "正在播放:{song}",
+  "Previous track": "上一首",
+  "Next track": "下一首",
+  "Pause": "暂停",
+  "Play|music": "播放",
+  "Shuffle": "随机播放",
+  "Repeat: off": "循环:关闭",
+  "Repeat: all": "循环:全部",
+  "Repeat: this track": "循环:单曲",
+  "Position in the track": "播放位置",
+  "Music player": "音乐播放器",
+  "Shows what is playing on your PC, with its controls: Spotify, a browser, most players. Appears only with music.": "显示电脑正在播放的内容及控制按钮:Spotify、浏览器和大多数播放器。仅在有音乐时显示。"
 }

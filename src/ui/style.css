@@ -324,6 +324,191 @@ h3 {
   gap: 8px;
   margin-left: auto;
 }
+/* Mini-lecteur */
+#music {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--ctl);
+  padding: 0 6px 0 5px;
+  overflow: hidden;
+  border-radius: var(--r-ctl);
+  background: var(--soft);
+  -webkit-app-region: no-drag;
+}
+#titlebar #music button {
+  flex: none;
+  min-height: 34px;
+  background: none;
+  backdrop-filter: none;
+}
+#titlebar #music button:hover:not(:disabled) {
+  background: var(--soft);
+}
+#music .song {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 0;
+  text-align: left;
+}
+#titlebar #music .song:hover {
+  background: none;
+}
+#music button.icon {
+  width: 34px;
+}
+#music .i {
+  width: 18px;
+  height: 18px;
+}
+.cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  background: var(--soft);
+  color: var(--muted);
+}
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover img.framed-art {
+  object-view-box: inset(0 11% 22% 11%);
+}
+#music .cover {
+  width: 34px;
+  height: 34px;
+  border-radius: calc(var(--r-ctl) - 5px);
+}
+#music .words {
+  display: grid;
+  width: 150px;
+  line-height: 1.25;
+}
+#music .words > *,
+#music-panel .words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#music b {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+#music small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.elapsed {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+}
+#music button:disabled,
+#music-panel button:disabled {
+  opacity: 0.35;
+}
+#music-panel {
+  position: fixed;
+  z-index: 30;
+  display: grid;
+  gap: 16px;
+  width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 80px);
+  padding: 18px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r-ctl) + 8px);
+  background: var(--surface);
+  box-shadow: 0 18px 54px #0008;
+}
+.anim #music-panel {
+  animation: fade 0.14s ease-out;
+}
+#music-panel .cover {
+  aspect-ratio: 1;
+  max-height: 46vh;
+  justify-self: center;
+  width: 100%;
+  border-radius: var(--r-ctl);
+}
+#music-panel .cover .i {
+  width: 72px;
+  height: 72px;
+}
+#music-panel .words {
+  display: grid;
+  gap: 3px;
+}
+#music-panel b {
+  font-size: 18px;
+}
+#music-panel small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#music-panel .time {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+#music-panel .time input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+}
+#music-panel .end {
+  text-align: right;
+}
+#music-panel .controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#music-panel .toggle {
+  width: 54px;
+  min-height: 54px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+#music-panel .controls button:not(.toggle) {
+  background: none;
+}
+#music-panel .controls button:not(.toggle, :disabled):hover {
+  background: var(--soft);
+}
+#music-panel .controls button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--soft);
+}
+/* Place comptée : le titre s'efface d'abord, puis les boutons précédent et suivant. */
+@media (max-width: 1320px) {
+  #music .words {
+    width: 96px;
+  }
+}
+@media (max-width: 1200px) {
+  #music .words {
+    display: none;
+  }
+  #music .song {
+    padding: 0 2px 0 0;
+  }
+}
+@media (max-width: 920px) {
+  #music button:is([data-key='m-previous'], [data-key='m-next']) {
+    display: none;
+  }
+}
 #clock {
   font-size: 18px;
   font-weight: 650;

@@ -547,5 +547,17 @@
   "Width of the game panel": "Ширина панели игры",
   "Reset the width of the side panels": "Сбросить ширину боковых панелей",
   "Maximum for this window": "Максимум для этого окна",
-  "Minimum": "Минимум"
+  "Minimum": "Минимум",
+  "Now playing: {song}": "Сейчас играет: {song}",
+  "Previous track": "Предыдущий трек",
+  "Next track": "Следующий трек",
+  "Pause": "Пауза",
+  "Play|music": "Воспроизвести",
+  "Shuffle": "Вперемешку",
+  "Repeat: off": "Повтор: выключен",
+  "Repeat: all": "Повтор: все",
+  "Repeat: this track": "Повтор: этот трек",
+  "Position in the track": "Позиция в треке",
+  "Music player": "Музыкальный плеер",
+  "Shows what is playing on your PC, with its controls: Spotify, a browser, most players. Appears only with music.": "Показывает, что играет на ПК, с управлением: Spotify, браузер, большинство плееров. Появляется только с музыкой."
 }

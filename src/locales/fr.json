@@ -513,5 +513,17 @@
   "Width of the game panel": "Largeur du panneau du jeu",
   "Reset the width of the side panels": "Rétablir la largeur des panneaux de côté",
   "Maximum for this window": "Maximum pour cette fenêtre",
-  "Minimum": "Minimum"
+  "Minimum": "Minimum",
+  "Now playing: {song}": "En cours de lecture : {song}",
+  "Previous track": "Titre précédent",
+  "Next track": "Titre suivant",
+  "Pause": "Pause",
+  "Play|music": "Lecture",
+  "Shuffle": "Lecture aléatoire",
+  "Repeat: off": "Répétition : désactivée",
+  "Repeat: all": "Répétition : tout",
+  "Repeat: this track": "Répétition : ce titre",
+  "Position in the track": "Position dans le titre",
+  "Music player": "Lecteur de musique",
+  "Shows what is playing on your PC, with its controls: Spotify, a browser, most players. Appears only with music.": "Affiche ce qui passe sur ton PC, avec ses commandes : Spotify, un navigateur, la plupart des lecteurs. N’apparaît qu’avec de la musique."
 }

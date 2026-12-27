@@ -110,6 +110,15 @@ const SOURCES = {
 // Tracés 24 x 24
 const ICONS = {
   play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke-linejoin="round"/>',
+  music: '<path d="M9 18V5.500l10-2V16"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
+  pause: '<path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" fill="currentColor" stroke="none"/>',
+  previous: '<path d="M18.500 6v12L9 12z" fill="currentColor" stroke-linejoin="round"/><path d="M6 6v12"/>',
+  next: '<path d="M5.500 6v12L15 12z" fill="currentColor" stroke-linejoin="round"/><path d="M18 6v12"/>',
+  shuffle:
+    '<path d="M3.500 7h3.500c5 0 5 10 10 10h3M3.500 17h3.500c2 0 3.200-1.600 4.200-3.500M13 10c1-1.700 2.200-3 4-3h3M17.500 4l3 3-3 3M17.500 14l3 3-3 3"/>',
+  repeat: '<path d="M4 11V9.500A3.500 3.500 0 0 1 7.500 6H20M17 3l3 3-3 3M20 13v1.500a3.500 3.500 0 0 1-3.500 3.500H4M7 21l-3-3 3-3"/>',
+  repeatOne:
+    '<path d="M4 11V9.500A3.500 3.500 0 0 1 7.500 6H20M17 3l3 3-3 3M20 13v1.500a3.500 3.500 0 0 1-3.500 3.500H4M7 21l-3-3 3-3M10.800 10.800l1.700-1v5"/>',
   bag: '<path d="M5.500 8.500h13l1 11.500h-15z" stroke-linejoin="round"/><path d="M8.500 11V7.500a3.500 3.500 0 0 1 7 0V11"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

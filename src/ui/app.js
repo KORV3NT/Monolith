@@ -271,6 +271,7 @@ function applySettings() {
   document.body.className = `d-${DESIGNS[s.design] ? s.design : 'cinema'} hover-${s.hover} sidebar-${s.sidebar} ${s.animations ? 'anim' : ''}`;
   $('#custom-css').textContent = s.customCss;
   $('#clock').hidden = !s.showClock;
+  drawMusic();
   setPanelWidths();
   layoutPanels();
   backdrop();
@@ -2028,6 +2029,11 @@ const TABS = {
       (S.settings.sidebarWidth || S.settings.detailWidth) &&
         h('button', { 'data-key': 'reset-panels', onclick: resetPanels }, t('Reset the width of the side panels')),
       toggle('showClock', t('Clock')),
+      toggle(
+        'music',
+        t('Music player'),
+        t('Shows what is playing on your PC, with its controls: Spotify, a browser, most players. Appears only with music.'),
+      ),
       toggle('animations', t('Animations')),
       toggle('startFullscreen', t('Start in full screen'), t('Press F11 to toggle at any time.')),
     ],
@@ -2228,7 +2234,7 @@ function moveFocus(dx, dy) {
 }
 function back() {
   if (updateOpen()) return;
-  if (closeSortPanel()) return;
+  if (closeSortPanel() || closeMusic()) return;
   if (!$('#menu').hidden) $('#menu').hidden = true;
   else if ($('dialog[open]')) $('dialog[open]').close();
   else if (ui.selected.size) {
@@ -2352,6 +2358,7 @@ api.on((e) => {
     applySettings();
     render();
   }
+  if (e.type === 'music') updateMusic(e.current);
   if (e.type === 'update') {
     S.update = e.update;
     showUpdate();
@@ -2414,6 +2421,7 @@ api.on((e) => {
   }
 });
 $$('.grip').forEach(setupGrip);
+setupMusic();
 for (const b of $$('[data-icon]')) b.append(icon(b.dataset.icon), h('span.label', {}, b.title));
 $('#sidebar').addEventListener(
   'wheel',
@@ -2450,6 +2458,7 @@ for (const b of $$('[data-win]')) b.addEventListener('click', () => api.window(b
 addEventListener('click', () => {
   $('#menu').hidden = true;
   closeSortPanel();
+  closeMusic();
 });
 const tick = () => {
   $('#clock').textContent = new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });

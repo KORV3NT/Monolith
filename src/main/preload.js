@@ -28,6 +28,8 @@ const METHODS = [
   'checkUpdate',
   'startUpdate',
   'openDownloadPage',
+  'music',
+  'musicDo',
   'setSteamKey',
   'removeSteamKey',
   'openSteamKeyPage',

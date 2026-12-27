@@ -27,6 +27,7 @@ const DEFAULT_SETTINGS = {
   detailWidth: null,
   showHero: true,
   showClock: false,
+  music: true,
   foldersFirst: true,
   background: null,
   bgBlur: 0,

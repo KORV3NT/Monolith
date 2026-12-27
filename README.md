@@ -26,6 +26,7 @@ Monolith finds your games from Steam, Epic Games, GOG, Battle.net, Xbox, Riot, U
 - **Uninstalled games.** Your full Epic, GOG and Steam library, with an install button.
 - **Store pages.** One click opens a game’s page right in Steam, Epic Games, GOG, Xbox or Battle.net.
 - **Uninstall.** Opens the uninstaller of the game’s own launcher. Monolith never deletes your games itself.
+- **Music player.** Controls the music playing on your PC, from Spotify, a browser or most players, right in the top bar.
 - **Organization.** Folders, subfolders, favorites, tags, eight sort orders and six groupings.
 - **Customization.** Three designs, eight palettes, fonts, backgrounds, covers, card formats and custom CSS.
 - **Six languages.** English, French, Spanish, German, Russian and Simplified Chinese, switchable at any time.
@@ -53,6 +54,7 @@ After that, Monolith tells you when a new version is out and installs it in one 
 - To get images, genres, dates and scores, Monolith sends the name or ID of your games to Steam, Epic and GOG. Nothing is sent before the setup guide is finished, and you can turn it off.
 - Opening a store page may look up the game’s name or ID on its store, or on Steam for games without a launcher. This only happens when you click.
 - Once a day, Monolith asks GitHub whether a new version exists. You can turn it off in **Settings > Updates**.
+- The music player reads the current track from Windows. Nothing is saved or sent.
 - The Steam key is optional. It is encrypted by Windows and only ever sent to Steam.
 
 ## Known limits
