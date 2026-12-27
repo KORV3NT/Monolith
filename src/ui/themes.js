@@ -61,7 +61,20 @@ const DESIGNS = {
   },
 };
 // Chaque design garde ses propres modifications : on les range en le quittant, on les retrouve en y revenant.
-const originalLook = (design) => ({ ...DESIGNS[design].set, colors: {} });
+// Tout ce que règlent les pages « Apparence » est dedans ; ce qui n'y est pas est commun à tous les designs.
+const SAME_START = {
+  view: 'grid',
+  showTitles: true,
+  showSource: true,
+  showHero: true,
+  showClock: true,
+  music: true,
+  uiScale: 100,
+  animations: true,
+  sidebarWidth: null,
+  detailWidth: null,
+};
+const originalLook = (design) => ({ ...SAME_START, ...DESIGNS[design].set, colors: {} });
 const currentLook = (s) => Object.fromEntries(Object.keys(originalLook('cinema')).map((k) => [k, s[k]]));
 const isCustomized = (s) => !!DESIGNS[s.design] && JSON.stringify(currentLook(s)) !== JSON.stringify(originalLook(s.design));
 const switchDesign = (s, design) => ({

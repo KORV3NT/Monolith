@@ -56,8 +56,21 @@ const DEFAULT_SETTINGS = {
   updates: true,
   setupDone: false,
 };
+// Réglages communs à tous les designs jusqu'à la version 1 des données, propres à chacun depuis.
+const ONCE_SHARED = [
+  'view',
+  'showTitles',
+  'showSource',
+  'showHero',
+  'showClock',
+  'music',
+  'uiScale',
+  'animations',
+  'sidebarWidth',
+  'detailWidth',
+];
 const EMPTY = {
-  version: 1,
+  version: 2,
   settings: {},
   games: [],
   manual: [],
@@ -110,6 +123,11 @@ class Store {
       Object.assign(settings, own(settings.design));
       for (const [design, look] of Object.entries(settings.looks)) settings.looks[design] = { ...look, ...own(design) };
       delete settings.gameBackdrop;
+    }
+    // Chaque design part de ce qu'on y voyait déjà : rien ne change à l'écran le jour de la mise à jour.
+    if (d.settings && !(d.version >= 2)) {
+      const shared = Object.fromEntries(ONCE_SHARED.filter((k) => k in settings).map((k) => [k, settings[k]]));
+      for (const design of ['cinema', 'verre', 'galerie']) settings.looks[design] = { ...shared, ...settings.looks[design] };
     }
     return {
       ...structuredClone(EMPTY),
@@ -211,4 +229,4 @@ class Store {
   }
 }
 
-module.exports = { Store, DEFAULT_SETTINGS };
+module.exports = { Store, DEFAULT_SETTINGS, ONCE_SHARED };

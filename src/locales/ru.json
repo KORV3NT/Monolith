@@ -323,7 +323,6 @@
   "Design": "Дизайн",
   "Reset this design": "Сбросить этот дизайн",
   "Reset the {design} design?": "Сбросить дизайн «{design}»?",
-  "Its original colors, fonts and cards come back. Your other designs do not change.": "Вернутся исходные цвета, шрифты и карточки. Остальные дизайны не изменятся.",
   "Colors": "Цвета",
   "Fine-tune": "Уточнить",
   "Accent": "Акцент",
@@ -602,7 +601,6 @@
   "Run it again": "Пройти заново",
   "Appearance": "Внешний вид",
   "Games": "Игры",
-  "Each design has its own colors, fonts, cards and background. Change them in the other pages: you will find them again when you come back.": "У каждого дизайна свои цвета, шрифты, карточки и фон. Меняйте их на других страницах: они сохранятся, когда вы вернётесь.",
   "Behind the library": "За библиотекой",
   "Plain color": "Сплошной цвет",
   "The artwork of the open game, or of the last one you played.": "Иллюстрация открытой игры или той, в которую вы играли последней.",
@@ -612,5 +610,7 @@
   "These choices are for the {design} design. Each design keeps its own.": "Эти настройки относятся к дизайну «{design}». У каждого дизайна они свои.",
   "Time format": "Формат времени",
   "24 h": "24 ч",
-  "12 h": "12 ч"
+  "12 h": "12 ч",
+  "Everything under Appearance belongs to the chosen design. Your other designs do not change, and you find each one as you left it.": "Всё в разделе «Внешний вид» относится к выбранному дизайну. Остальные дизайны не меняются, и каждый останется таким, каким вы его оставили.",
+  "Everything under Appearance goes back to how it was at first, for this design only.": "Всё в разделе «Внешний вид» вернётся к исходному состоянию, только для этого дизайна."
 }

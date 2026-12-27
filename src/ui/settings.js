@@ -187,7 +187,7 @@ async function resetDesign() {
   const { design } = S.settings;
   const r = await ask({
     title: t('Reset the {design} design?', { design: DESIGNS[design].name }),
-    text: t('Its original colors, fonts and cards come back. Your other designs do not change.'),
+    text: t('Everything under Appearance goes back to how it was at first, for this design only.'),
     ok: t('Reset'),
   });
   if (r) applyLook(originalLook(design));
@@ -346,7 +346,7 @@ const PAGES = {
         'p.path',
         {},
         t(
-          'Each design has its own colors, fonts, cards and background. Change them in the other pages: you will find them again when you come back.',
+          'Everything under Appearance belongs to the chosen design. Your other designs do not change, and you find each one as you left it.',
         ),
       ),
       isCustomized(S.settings) &&
@@ -381,7 +381,6 @@ const PAGES = {
         h('div.rows', {}, fontRow('titleFont', t('Title font')), fontRow('bodyFont', t('Text font'))),
         h('p.path', {}, t('Pick one from the list, or type the name of any font installed on this PC.')),
       ),
-      ownLook(),
     ],
   },
   grid: {
@@ -454,7 +453,6 @@ const PAGES = {
           range('bgDim', t('Dimming'), 0, 95, ' %', { help: t('Makes text easier to read on a bright image.'), off: noBackdrop() }),
           range('bgBlur', t('Blur'), 0, 40, ' px', { off: noBackdrop() }),
         ),
-        ownLook(),
       ];
     },
   },
@@ -484,7 +482,6 @@ const PAGES = {
       block(
         t('Top bar'),
         toggle('showClock', t('Clock')),
-        choice('hourCycle', t('Time format'), { h23: t('24 h'), h12: t('12 h') }),
         toggle(
           'music',
           t('Music player'),
@@ -616,7 +613,7 @@ const PAGES = {
     icon: 'globe',
     name: t('Language'),
     text: t('The change is immediate. Your games and settings are kept.'),
-    body: () => [languageButtons()],
+    body: () => [languageButtons(), block(null, choice('hourCycle', t('Time format'), { h23: t('24 h'), h12: t('12 h') }))],
   },
   updates: { icon: 'download', name: t('Updates'), text: t('How Monolith stays up to date.'), body: () => updateSettings() },
   advanced: {
@@ -760,7 +757,7 @@ function drawSettings() {
           h('div', {}, h('h1', {}, page.name), h('p', {}, page.text)),
           iconButton('close', t('Close'), () => d.close()),
         ),
-        h('div.pane', {}, ...page.body().filter(Boolean)),
+        h('div.pane', {}, ...page.body().filter(Boolean), MENU[0][1].includes(ui.tab) && ui.tab !== 'design' && ownLook()),
       ),
     ),
   );

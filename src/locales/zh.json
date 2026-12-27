@@ -238,7 +238,6 @@
   "Design": "设计",
   "Reset this design": "重置此设计",
   "Reset the {design} design?": "重置“{design}”设计？",
-  "Its original colors, fonts and cards come back. Your other designs do not change.": "将恢复其原始颜色、字体和卡片。其他设计不受影响。",
   "Colors": "颜色",
   "Fine-tune": "微调",
   "Accent": "强调色",
@@ -517,7 +516,6 @@
   "Run it again": "重新运行",
   "Appearance": "外观",
   "Games": "游戏",
-  "Each design has its own colors, fonts, cards and background. Change them in the other pages: you will find them again when you come back.": "每种设计都有自己的颜色、字体、卡片和背景。可在其他页面中修改，切换回来时会保留。",
   "Behind the library": "游戏库后面",
   "Plain color": "纯色",
   "The artwork of the open game, or of the last one you played.": "当前打开的游戏的插图，或你最近玩过的游戏的插图。",
@@ -527,5 +525,7 @@
   "These choices are for the {design} design. Each design keeps its own.": "这些选项仅用于“{design}”设计。每种设计都会保留各自的选项。",
   "Time format": "时间格式",
   "24 h": "24 小时",
-  "12 h": "12 小时"
+  "12 h": "12 小时",
+  "Everything under Appearance belongs to the chosen design. Your other designs do not change, and you find each one as you left it.": "“外观”中的所有选项都属于当前选择的设计。其他设计不会改变，每种设计都会保持你离开时的样子。",
+  "Everything under Appearance goes back to how it was at first, for this design only.": "“外观”中的所有选项都会恢复到最初状态，仅限此设计。"
 }

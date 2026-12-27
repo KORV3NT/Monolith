@@ -289,7 +289,6 @@
   "Design": "Design",
   "Reset this design": "Rétablir ce design",
   "Reset the {design} design?": "Rétablir le design {design} d’origine ?",
-  "Its original colors, fonts and cards come back. Your other designs do not change.": "Ses couleurs, polices et cartes d’origine reviennent. Tes autres designs ne changent pas.",
   "Colors": "Couleurs",
   "Fine-tune": "Ajuster",
   "Accent": "Accent",
@@ -568,7 +567,6 @@
   "Run it again": "Refaire",
   "Appearance": "Apparence",
   "Games": "Jeux",
-  "Each design has its own colors, fonts, cards and background. Change them in the other pages: you will find them again when you come back.": "Chaque design a ses couleurs, ses polices, ses cartes et son fond. Modifie-les dans les autres pages : tu les retrouveras en y revenant.",
   "Behind the library": "Derrière la bibliothèque",
   "Plain color": "Couleur unie",
   "The artwork of the open game, or of the last one you played.": "L’illustration du jeu ouvert, ou du dernier auquel tu as joué.",
@@ -578,5 +576,7 @@
   "These choices are for the {design} design. Each design keeps its own.": "Ces choix concernent le design {design}. Chaque design garde les siens.",
   "Time format": "Format de l’heure",
   "24 h": "24 h",
-  "12 h": "12 h"
+  "12 h": "12 h",
+  "Everything under Appearance belongs to the chosen design. Your other designs do not change, and you find each one as you left it.": "Tout ce qui est dans Apparence appartient au design choisi. Tes autres designs ne bougent pas, et tu retrouves chacun comme tu l’as laissé.",
+  "Everything under Appearance goes back to how it was at first, for this design only.": "Tout ce qui est dans Apparence redevient comme au départ, pour ce design seulement."
 }
