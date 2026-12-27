@@ -2138,6 +2138,11 @@ dialog::backdrop {
   background: var(--panel);
   backdrop-filter: blur(24px);
 }
+/* Couleur unie : il n'y a rien à flouter. */
+#backdrop:empty ~ #layout > :is(#sidebar, #main, #detail),
+#backdrop:empty ~ #titlebar :is(button, #search) {
+  backdrop-filter: none;
+}
 .d-verre #titlebar .actions > button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text) 20%, var(--panel));
 }

@@ -847,6 +847,10 @@ const handlers = {
 
 // ---------- Démarrage ----------
 
+// Design Verre : en ne redessinant qu'une partie de la fenêtre, Chromium peut flouter un reste de l'image précédente
+// et laisser une cassure de couleur dans un panneau. On redessine donc toujours l'image entière.
+app.commandLine.appendSwitch('ui-disable-partial-swap');
+
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', show);

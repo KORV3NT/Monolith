@@ -21,6 +21,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Fixed
 
+- Glass design: a panel could show a vertical break in its color.
 - Messages such as “Backup exported” are no longer hidden behind the settings.
 - The controller now moves inside the settings instead of the library behind them.
 - Opening a game's details no longer changes the size of the covers, and in the Glass design the card width setting works at every size.
