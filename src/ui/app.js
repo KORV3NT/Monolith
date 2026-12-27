@@ -408,7 +408,10 @@ function renderNow() {
   renderSelection();
   backdrop();
   layoutSpot();
-  $('#btn-scan').disabled = S.scanning;
+  const scan = $('#btn-scan');
+  scan.disabled = S.scanning;
+  scan.classList.toggle('scanning', S.scanning);
+  scan.title = S.scanning ? t('Scan in progress…') : t('Scan|verb');
 }
 
 function go(nav) {

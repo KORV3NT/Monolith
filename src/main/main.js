@@ -400,6 +400,9 @@ function startScan() {
     else send(m);
   });
   scanWorker.on('error', (e) => finish({ type: 'scan-error', message: e.message }));
+  // Arrêt sans réponse : le bouton Scanner ne doit pas rester bloqué.
+  const worker = scanWorker;
+  worker.on('exit', (code) => scanWorker === worker && finish({ type: 'scan-error', message: String(code) }));
   send({ type: 'scan-start' });
 }
 

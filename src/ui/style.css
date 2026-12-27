@@ -324,6 +324,18 @@ h3 {
   gap: 8px;
   margin-left: auto;
 }
+/* Scan en cours : l'icône tourne, le bouton reste lisible */
+#titlebar .scanning {
+  opacity: 0.75;
+}
+.anim .scanning .i {
+  animation: spin 1.1s linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
 /* Mini-lecteur */
 #music {
   position: relative;
