@@ -17,6 +17,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 ### Fixed
 
 - Opening a game's details no longer changes the size of the covers, and in the Glass design the card width setting works at every size.
+- Glass design: the Add, Scan and Settings buttons react when you point at them.
 
 ## [1.1.0] - 2026-12-27
 

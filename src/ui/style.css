@@ -2004,6 +2004,9 @@ dialog::backdrop {
   background: var(--panel);
   backdrop-filter: blur(24px);
 }
+.d-verre #titlebar .actions > button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 20%, var(--panel));
+}
 
 /* ===== Galerie : clair, grandes images, une page entière par jeu ===== */
 .d-galerie #backdrop {
