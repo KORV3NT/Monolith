@@ -504,7 +504,7 @@ function windowsRuns(runs) {
 async function scan(opts = {}, emit = () => {}) {
   const t0 = Date.now();
   emit({ type: 'status', text: 'Reading installed launchers…' });
-  const info = await systemInfo();
+  const info = await (opts.info ?? systemInfo());
   for (const k of ['drives', 'gog', 'ubisoft', 'uninstall', 'xbox', 'runs'])
     info[k] = Array.isArray(info[k]) ? info[k] : info[k] ? [info[k]] : [];
   const errors = [];
@@ -597,10 +597,15 @@ module.exports = { epicCatalog, epicGame, steamArt, scan, windowsRuns, prettyTit
 const { parentPort, workerData, isMainThread } = require('node:worker_threads');
 if (!isMainThread && workerData?.monolithScan) {
   let cancelled = false;
-  parentPort.on('message', (m) => {
-    if (m === 'cancel') cancelled = true;
+  // Les réponses de Windows viennent du processus principal, seul à lancer des programmes (voir system-info.js).
+  const info = new Promise((resolve, reject) => {
+    parentPort.on('message', (m) => {
+      if (m === 'cancel') cancelled = true;
+      else if (m.info) resolve(m.info);
+      else reject(new Error(m.failed));
+    });
   });
-  scan({ ...workerData.options, isCancelled: () => cancelled }, (e) => parentPort.postMessage(e))
+  scan({ ...workerData.options, info, isCancelled: () => cancelled }, (e) => parentPort.postMessage(e))
     .then(
       (r) => parentPort.postMessage({ type: 'done', result: r }),
       (e) => parentPort.postMessage({ type: 'error', message: e.message }),

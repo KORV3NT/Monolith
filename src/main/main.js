@@ -15,6 +15,7 @@ const { findUpdate, downloadSetup, PAGE } = require('./updater');
 const { Music } = require('./music');
 const { readHistory, applyLauncher } = require('./history');
 const { prettyTitle, idFor } = require('./scanner');
+const { systemInfo } = require('./system-info');
 const { pickExe, norm } = require('./exe-picker');
 const { epicOwned, gogOwned, steamOwned, validKey } = require('./library');
 
@@ -402,6 +403,10 @@ function startScan() {
   scanWorker.on('error', (e) => finish({ type: 'scan-error', message: e.message }));
   // Arrêt sans réponse : le bouton Scanner ne doit pas rester bloqué.
   const worker = scanWorker;
+  systemInfo().then(
+    (info) => worker.postMessage({ info }),
+    (e) => worker.postMessage({ failed: e.message }),
+  );
   worker.on('exit', (code) => scanWorker === worker && finish({ type: 'scan-error', message: String(code) }));
   send({ type: 'scan-start' });
 }

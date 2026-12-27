@@ -526,5 +526,6 @@
   "Position in the track": "Position dans le titre",
   "Music player": "Lecteur de musique",
   "Shows what is playing on your PC, with its controls: Spotify, a browser, most players. Appears only with music.": "Affiche ce qui passe sur ton PC, avec ses commandes : Spotify, un navigateur, la plupart des lecteurs. N’apparaît qu’avec de la musique.",
-  "Scan in progress…": "Scan en cours…"
+  "Scan in progress…": "Scan en cours…",
+  "Windows did not answer. Try the scan again.": "Windows n’a pas répondu. Relance le scan."
 }

@@ -475,5 +475,6 @@
   "Position in the track": "播放位置",
   "Music player": "音乐播放器",
   "Shows what is playing on your PC, with its controls: Spotify, a browser, most players. Appears only with music.": "显示电脑正在播放的内容及控制按钮:Spotify、浏览器和大多数播放器。仅在有音乐时显示。",
-  "Scan in progress…": "正在扫描…"
+  "Scan in progress…": "正在扫描…",
+  "Windows did not answer. Try the scan again.": "Windows 没有响应。请重新扫描。"
 }

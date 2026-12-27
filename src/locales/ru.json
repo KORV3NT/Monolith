@@ -560,5 +560,6 @@
   "Position in the track": "Позиция в треке",
   "Music player": "Музыкальный плеер",
   "Shows what is playing on your PC, with its controls: Spotify, a browser, most players. Appears only with music.": "Показывает, что играет на ПК, с управлением: Spotify, браузер, большинство плееров. Появляется только с музыкой.",
-  "Scan in progress…": "Идёт сканирование…"
+  "Scan in progress…": "Идёт сканирование…",
+  "Windows did not answer. Try the scan again.": "Windows не ответила. Запусти сканирование ещё раз."
 }
